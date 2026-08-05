@@ -471,8 +471,10 @@ def write_ui():
     rounded_panel((32, 32), 9, BUTTON_HOVER, BUBBLE_EDGE, 1.8).save(
         os.path.join(PACK_DIR, "button_hover.png"))
 
-    # Flat panel used for the options window.
-    rounded_panel((32, 32), 8, (28, 31, 38, 242), BUBBLE_EDGE, 1.5).save(
+    # Options window background. Deliberately neutral white with a soft rim: the
+    # mod tints it with panel_colour, so keeping the art colourless means the
+    # palette in character.txt fully controls the result (including transparency).
+    rounded_panel((32, 32), 8, (255, 255, 255, 255), (198, 203, 212, 255), 1.5).save(
         os.path.join(PACK_DIR, "panel.png"))
 
 
@@ -530,6 +532,15 @@ def write_character_manifest(sheets):
         "# Text colours used inside the bubble (r,g,b or r,g,b,a; 0-255).",
         "text_colour = 34, 38, 46",
         "dim_text_colour = 108, 114, 126",
+        "",
+        "# Options panel palette. Defaults follow Besiege's block mapper: a dark",
+        "# slab, near-white capitalised labels, a pale accent for active toggles",
+        "# and slider fills, and red for the destructive action.",
+        "panel_colour        = 18, 20, 26, 160",
+        "panel_text_colour   = 236, 239, 244",
+        "panel_row_colour    = 92, 99, 112, 190",
+        "panel_accent_colour = 226, 232, 240",
+        "panel_danger_colour = 168, 62, 56, 220",
         "",
         "# anim <state> = <file>, frames=<n>, cols=<n>, fps=<n>, loop=<true|false>",
         "# Recognised states: idle, talk, greet, idea, alert, celebrate, sad,",

@@ -85,10 +85,26 @@ resource system needs every texture listed in the manifest up front, which would
 mean editing the manifest to add a character; instead the mod reads packs at
 runtime through `ModIO`, so adding a character is a pure drag-and-drop operation.
 
+Two pack formats are supported, detected by what a folder contains:
+
+- **`character.txt`** — this mod's own format: sprite sheets on a uniform grid at a
+  fixed frame rate. Nine animation states (`idle`, `talk`, `greet`, `idea`,
+  `alert`, `celebrate`, `sad`, `think`, `leave`); anything omitted falls back to
+  `idle`, so a single-animation pack is valid.
+- **`agent.js` + `map.png` + `sounds/`** — the
+  [clippy.js](https://github.com/clippyjs/clippy.js) agent format: Clippy, Merlin,
+  Rover, Bonzi, Genie, Genius, Links, Peedy, Rocky and F1. Per-frame durations,
+  up to three overlay layers, weighted branching, exit branches and frame sounds.
+  The stepping rules follow clippy.js's animator so agents behave as authored.
+
+  `./tools/install.sh` downloads all ten by default (`--no-agents` to skip);
+  `python3 tools/fetch_agents.py Clippy Rover` picks individual ones. Those assets
+  are Microsoft's Office Assistant artwork and sounds — the installer fetches them
+  from the public repository to your machine, and `.gitignore` keeps them out of
+  the repo so a published build does not redistribute them.
+
 See [`ClippyAssistant/Characters/README.md`](ClippyAssistant/Characters/README.md)
-for the full format. Nine animation states are supported (`idle`, `talk`, `greet`,
-`idea`, `alert`, `celebrate`, `sad`, `think`, `leave`); anything a pack omits falls
-back to `idle`, so a single-animation pack is valid.
+for both formats, including the mood-to-animation mapping and how to override it.
 
 To regenerate the default pack:
 

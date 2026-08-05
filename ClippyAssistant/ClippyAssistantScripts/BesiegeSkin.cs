@@ -40,20 +40,45 @@ namespace ClippyAssistant
 
         private static bool _resolved;
         private static Font _font;
+        private static bool _fontUsable;
+        private static bool _fontHasLowercase;
         private static ScaleOnMouseOverUI _scalePrototype;
         private static SoundOnClickUI _soundPrototype;
         private static AudioSource _audio;
 
-        /// <summary>Besiege's UI font, or Unity's default if it cannot be found.</summary>
+        /// <summary>
+        /// Besiege's UI font, for captions. Captions are always upper-cased, so this
+        /// is safe even when the game ships a capitals-only baked atlas.
+        /// </summary>
         public static Font Font
         {
             get
             {
-                if (_font == null)
+                if (!_resolved)
                 {
                     Resolve(null);
                 }
-                return _font != null ? _font : UIBuilder.FallbackFont;
+                return _fontUsable ? _font : UIBuilder.FallbackFont;
+            }
+        }
+
+        /// <summary>
+        /// Font for mixed-case body text, i.e. tips.
+        ///
+        /// Besiege writes its UI entirely in capitals, and a non-dynamic font baked
+        /// for that has no lowercase glyphs — using it for a sentence renders an
+        /// empty box. When the game's font cannot prove it has lowercase, body text
+        /// falls back to the stock font so tips stay readable.
+        /// </summary>
+        public static Font BodyFont
+        {
+            get
+            {
+                if (!_resolved)
+                {
+                    Resolve(null);
+                }
+                return (_fontUsable && _fontHasLowercase) ? _font : UIBuilder.FallbackFont;
             }
         }
 
@@ -115,9 +140,33 @@ namespace ClippyAssistant
                 Log.Warn("Could not resolve Besiege's UI font: " + e.Message);
             }
 
-            Log.Info(_font != null
-                ? "Using Besiege UI font '" + _font.name + "'"
-                : "Besiege UI font not found; falling back to the default font.");
+            // A non-dynamic font only renders characters baked into its atlas, and
+            // Besiege's UI is entirely capitals -- so check before trusting it.
+            if (_font != null)
+            {
+                try
+                {
+                    _fontUsable = _font.dynamic || _font.HasCharacter('A');
+                    _fontHasLowercase = _font.dynamic ||
+                                        (_font.HasCharacter('a') && _font.HasCharacter('e'));
+                }
+                catch (Exception)
+                {
+                    _fontUsable = false;
+                    _fontHasLowercase = false;
+                }
+            }
+
+            if (_font == null)
+            {
+                Log.Warn("Besiege UI font not found; using the default font.");
+            }
+            else
+            {
+                Log.Info("Besiege UI font '" + _font.name + "' (dynamic=" + _font.dynamic +
+                         ", usable=" + _fontUsable + ", lowercase=" + _fontHasLowercase + ")" +
+                         (_fontHasLowercase ? "" : " - body text will use the fallback font."));
+            }
         }
 
         private static void ResolvePrototypes()

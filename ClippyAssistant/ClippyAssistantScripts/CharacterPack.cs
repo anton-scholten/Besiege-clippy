@@ -30,53 +30,27 @@ namespace ClippyAssistant
     }
 
     /// <summary>
-    /// One animation: a sprite sheet plus its grid layout and playback settings.
-    /// </summary>
-    public class SpriteAnimation
-    {
-        public string Name;
-        public Texture2D Sheet;
-        public int Frames = 1;
-        public int Columns = 1;
-        public int Rows = 1;
-        public float Fps = 12f;
-        public bool Loop = true;
-
-        public float Duration
-        {
-            get { return Fps > 0f ? Frames / Fps : 0f; }
-        }
-
-        /// <summary>UV rect of one frame, ready to assign to RawImage.uvRect.</summary>
-        public Rect FrameCoords(int index)
-        {
-            if (Frames <= 0)
-            {
-                return new Rect(0f, 0f, 1f, 1f);
-            }
-
-            int i = Mathf.Clamp(index, 0, Frames - 1);
-            int col = i % Columns;
-            int row = i / Columns;
-            float w = 1f / Columns;
-            float h = 1f / Rows;
-            // Sheets are authored top-left first; GUI texture coords start bottom-left.
-            return new Rect(col * w, 1f - (row + 1) * h, w, h);
-        }
-    }
-
-    /// <summary>
-    /// A swappable character: sprite sheets, speech-bubble skin and metadata, all
-    /// loaded at runtime from Characters/&lt;folder&gt;/character.txt.
+    /// A swappable character, loaded at runtime from Characters/&lt;folder&gt;/.
     ///
-    /// Nothing here is declared in Mod.xml on purpose. The mod loader's resource
-    /// system needs every texture listed in the manifest up front, which would mean
-    /// editing Mod.xml to add a character. Loading through ModIO instead means a
-    /// pack is installed by dropping a folder into Characters/.
+    /// Two formats are supported, detected by what the folder contains:
+    ///
+    ///  - <b>character.txt</b> — this mod's own format: sprite sheets laid out on a
+    ///    uniform grid, one animation per sheet, fixed frame rate.
+    ///  - <b>agent.js / agent.json + map.png</b> — the clippy.js agent format, with
+    ///    per-frame durations, multiple overlay layers and weighted branching.
+    ///    See <see cref="AgentPack"/>.
+    ///
+    /// Nothing is declared in Mod.xml on purpose. The mod loader's resource system
+    /// needs every texture listed in the manifest up front, which would mean editing
+    /// Mod.xml to add a character. Loading through ModIO instead means a pack is
+    /// installed by dropping a folder into Characters/.
     /// </summary>
     public class CharacterPack
     {
         public const string CharactersDir = "Characters";
+
+        /// <summary>Pack whose UI skin is borrowed when a pack ships none of its own.</summary>
+        private const string SkinFallbackFolder = "clippy";
 
         public string Folder;
         public string Name = "Assistant";
@@ -85,6 +59,9 @@ namespace ClippyAssistant
 
         public float DrawWidth = 112f;
         public float DrawHeight = 112f;
+
+        /// <summary>Stacked image layers per frame; clippy.js agents may use several.</summary>
+        public int OverlayCount = 1;
 
         public Texture2D Bubble;
         public int BubbleBorder = 22;
@@ -99,35 +76,129 @@ namespace ClippyAssistant
         public Color TextColour = new Color32(34, 38, 46, 255);
         public Color DimTextColour = new Color32(108, 114, 126, 255);
 
-        private readonly SpriteAnimation[] _animations = new SpriteAnimation[Mood.Count];
-        private int _animationCount;
+        // Options-panel palette. Defaults follow Besiege's block mapper: a dark
+        // slab, near-white capitalised labels, a pale accent for active controls
+        // and slider fills, and red for the destructive action.
+        public Color PanelColour = new Color32(18, 20, 26, 160);
+        public Color PanelTextColour = new Color32(236, 239, 244, 255);
+        public Color PanelRowColour = new Color32(92, 99, 112, 190);
+        public Color PanelAccentColour = new Color32(226, 232, 240, 255);
+        public Color PanelDangerColour = new Color32(168, 62, 56, 220);
+
+        /// <summary>Candidate clips per mood; several means the mood picks at random.</summary>
+        private List<AnimationClip>[] _clips = NewTable();
+
+        /// <summary>Frame sound key -> clip, for packs that ship audio.</summary>
+        private Dictionary<string, Modding.ModAudioClip> _sounds =
+            new Dictionary<string, Modding.ModAudioClip>(StringComparer.OrdinalIgnoreCase);
+
+        private static readonly System.Random Random = new System.Random();
+
+        private static List<AnimationClip>[] NewTable()
+        {
+            List<AnimationClip>[] table = new List<AnimationClip>[Mood.Count];
+            for (int i = 0; i < table.Length; i++)
+            {
+                table[i] = new List<AnimationClip>();
+            }
+            return table;
+        }
 
         public bool IsUsable
         {
-            get { return Get(Mood.Idle) != null; }
+            get { return _clips[Mood.Idle].Count > 0; }
         }
 
-        /// <summary>Animation for a mood, falling back to Idle when a pack omits it.</summary>
-        public SpriteAnimation Get(int mood)
+        public int ClipCount
         {
-            if (mood >= 0 && mood < _animations.Length)
+            get
             {
-                SpriteAnimation anim = _animations[mood];
-                if (anim != null && anim.Sheet != null)
+                int n = 0;
+                for (int i = 0; i < _clips.Length; i++)
                 {
-                    return anim;
+                    n += _clips[i].Count;
                 }
+                return n;
+            }
+        }
+
+        public bool HasSounds
+        {
+            get { return _sounds.Count > 0; }
+        }
+
+        /// <summary>Adds the sounds an agent's frames refer to by key.</summary>
+        public void AssignSounds(Dictionary<string, Modding.ModAudioClip> sounds)
+        {
+            _sounds = sounds != null
+                ? sounds
+                : new Dictionary<string, Modding.ModAudioClip>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// The clip for a frame's sound key, or null when there is none or the mod
+        /// loader has not finished loading it yet.
+        /// </summary>
+        public AudioClip GetSound(string key)
+        {
+            if (key == null || _sounds.Count == 0)
+            {
+                return null;
             }
 
-            if (mood != Mood.Idle)
+            Modding.ModAudioClip resource;
+            if (!_sounds.TryGetValue(key, out resource) || resource == null)
             {
-                SpriteAnimation idle = _animations[Mood.Idle];
-                if (idle != null && idle.Sheet != null)
-                {
-                    return idle;
-                }
+                return null;
             }
-            return null;
+
+            try
+            {
+                return resource.Loaded && !resource.HasError ? resource.AudioClip : null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>Replaces the whole animation table (used by the agent loader).</summary>
+        public void AssignClips(List<AnimationClip>[] table)
+        {
+            _clips = table != null ? table : NewTable();
+        }
+
+        /// <summary>
+        /// An animation for a mood, falling back to Idle when a pack omits it. When
+        /// a mood has several candidates one is chosen at random, which is how the
+        /// classic agents cycle through their various idle behaviours.
+        /// </summary>
+        public AnimationClip Get(int mood)
+        {
+            AnimationClip clip = Pick(mood);
+            if (clip != null)
+            {
+                return clip;
+            }
+            return mood != Mood.Idle ? Pick(Mood.Idle) : null;
+        }
+
+        private AnimationClip Pick(int mood)
+        {
+            if (mood < 0 || mood >= _clips.Length)
+            {
+                return null;
+            }
+            List<AnimationClip> candidates = _clips[mood];
+            if (candidates.Count == 0)
+            {
+                return null;
+            }
+            if (candidates.Count == 1)
+            {
+                return candidates[0];
+            }
+            return candidates[Random.Next(candidates.Count)];
         }
 
         // -- discovery ---------------------------------------------------------------
@@ -151,7 +222,10 @@ namespace ClippyAssistant
                     {
                         continue;
                     }
-                    if (Modding.ModIO.ExistsFile(CharactersDir + "/" + folder + "/character.txt", false))
+
+                    string dir = CharactersDir + "/" + folder;
+                    if (Modding.ModIO.ExistsFile(dir + "/character.txt", false) ||
+                        AgentPack.Detect(dir))
                     {
                         names.Add(folder);
                     }
@@ -170,58 +244,24 @@ namespace ClippyAssistant
         public static CharacterPack Load(string folder)
         {
             string dir = CharactersDir + "/" + folder;
-            string manifestPath = dir + "/character.txt";
-
-            if (!Modding.ModIO.ExistsFile(manifestPath, false))
-            {
-                Log.Warn("Character pack '" + folder + "' has no character.txt");
-                return null;
-            }
 
             CharacterPack pack = new CharacterPack();
             pack.Folder = folder;
+            pack.Name = folder;
 
             try
             {
-                TextConfig cfg = TextConfig.Parse(Modding.ModIO.ReadAllText(manifestPath, false));
+                // A pack in clippy.js format brings animations but no UI skin, so the
+                // bubble and buttons are borrowed from the default pack.
+                bool isAgent = AgentPack.Detect(dir);
+                pack.LoadSkin(dir, isAgent);
 
-                pack.Name = cfg.GetString("name", folder);
-                pack.Author = cfg.GetString("author", "");
-                pack.Description = cfg.GetString("description", "");
-                pack.DrawWidth = cfg.GetFloat("draw_width", 112f);
-                pack.DrawHeight = cfg.GetFloat("draw_height", 112f);
-                pack.BubbleBorder = cfg.GetInt("bubble_border", 22);
-                pack.ButtonBorder = cfg.GetInt("button_border", 10);
-                pack.PanelBorder = cfg.GetInt("panel_border", 10);
-                pack.TextColour = cfg.GetColour("text_colour", pack.TextColour);
-                pack.DimTextColour = cfg.GetColour("dim_text_colour", pack.DimTextColour);
-
-                pack.Bubble = LoadTexture(dir, cfg.GetString("bubble", "bubble.png"));
-                pack.Tail = LoadTexture(dir, cfg.GetString("tail", "tail.png"));
-                pack.Button = LoadTexture(dir, cfg.GetString("button", "button.png"));
-                pack.ButtonHover = LoadTexture(dir, cfg.GetString("button_hover", "button_hover.png"));
-                pack.Panel = LoadTexture(dir, cfg.GetString("panel", "panel.png"));
-                pack.Preview = LoadTexture(dir, cfg.GetString("preview", "preview.png"));
-
-                List<KeyValuePair<string, string>> anims = cfg.GetAllWithPrefix("anim ");
-                for (int i = 0; i < anims.Count; i++)
+                bool loaded = isAgent
+                    ? AgentPack.Load(pack, dir, folder)
+                    : pack.LoadGrid(dir, folder);
+                if (!loaded)
                 {
-                    int mood;
-                    if (!TryParseMood(anims[i].Key, out mood))
-                    {
-                        Log.Warn("Pack '" + folder + "' declares unknown animation '" + anims[i].Key + "'");
-                        continue;
-                    }
-
-                    SpriteAnimation anim = ParseAnimation(dir, anims[i].Key, anims[i].Value);
-                    if (anim != null)
-                    {
-                        if (pack._animations[mood] == null)
-                        {
-                            pack._animationCount++;
-                        }
-                        pack._animations[mood] = anim;
-                    }
+                    return null;
                 }
             }
             catch (Exception e)
@@ -232,15 +272,99 @@ namespace ClippyAssistant
 
             if (!pack.IsUsable)
             {
-                Log.Warn("Character pack '" + folder + "' has no usable 'idle' animation");
+                Log.Warn("Character pack '" + folder + "' has no usable idle animation");
                 return null;
             }
 
-            Log.Info("Loaded character '" + pack.Name + "' (" + pack._animationCount + " animations)");
+            Log.Info("Loaded character '" + pack.Name + "' (" + pack.ClipCount + " animations)");
             return pack;
         }
 
-        private static SpriteAnimation ParseAnimation(string dir, string name, string spec)
+        /// <summary>Speech bubble, buttons and panel, with a fallback to the default pack.</summary>
+        private void LoadSkin(string dir, bool allowFallback)
+        {
+            string fallbackDir = CharactersDir + "/" + SkinFallbackFolder;
+            bool useFallback = allowFallback && dir != fallbackDir;
+
+            Bubble = LoadSkinTexture(dir, fallbackDir, useFallback, "bubble.png");
+            Tail = LoadSkinTexture(dir, fallbackDir, useFallback, "tail.png");
+            Button = LoadSkinTexture(dir, fallbackDir, useFallback, "button.png");
+            ButtonHover = LoadSkinTexture(dir, fallbackDir, useFallback, "button_hover.png");
+            Panel = LoadSkinTexture(dir, fallbackDir, useFallback, "panel.png");
+            Preview = LoadTexture(dir, "preview.png");
+        }
+
+        private static Texture2D LoadSkinTexture(string dir, string fallbackDir,
+                                                 bool useFallback, string file)
+        {
+            Texture2D texture = LoadTexture(dir, file);
+            if (texture == null && useFallback)
+            {
+                texture = LoadTexture(fallbackDir, file);
+            }
+            return texture;
+        }
+
+        /// <summary>Loads this mod's own grid-based format from character.txt.</summary>
+        private bool LoadGrid(string dir, string folder)
+        {
+            string manifestPath = dir + "/character.txt";
+            if (!Modding.ModIO.ExistsFile(manifestPath, false))
+            {
+                Log.Warn("Character pack '" + folder + "' has neither character.txt nor agent data");
+                return false;
+            }
+
+            TextConfig cfg = TextConfig.Parse(Modding.ModIO.ReadAllText(manifestPath, false));
+
+            Name = cfg.GetString("name", folder);
+            Author = cfg.GetString("author", "");
+            Description = cfg.GetString("description", "");
+            DrawWidth = cfg.GetFloat("draw_width", 112f);
+            DrawHeight = cfg.GetFloat("draw_height", 112f);
+            BubbleBorder = cfg.GetInt("bubble_border", 22);
+            ButtonBorder = cfg.GetInt("button_border", 10);
+            PanelBorder = cfg.GetInt("panel_border", 10);
+            TextColour = cfg.GetColour("text_colour", TextColour);
+            DimTextColour = cfg.GetColour("dim_text_colour", DimTextColour);
+            PanelColour = cfg.GetColour("panel_colour", PanelColour);
+            PanelTextColour = cfg.GetColour("panel_text_colour", PanelTextColour);
+            PanelRowColour = cfg.GetColour("panel_row_colour", PanelRowColour);
+            PanelAccentColour = cfg.GetColour("panel_accent_colour", PanelAccentColour);
+            PanelDangerColour = cfg.GetColour("panel_danger_colour", PanelDangerColour);
+
+            // character.txt may name its own skin files; re-read them by name.
+            Bubble = LoadTexture(dir, cfg.GetString("bubble", "bubble.png")) ?? Bubble;
+            Tail = LoadTexture(dir, cfg.GetString("tail", "tail.png")) ?? Tail;
+            Button = LoadTexture(dir, cfg.GetString("button", "button.png")) ?? Button;
+            ButtonHover = LoadTexture(dir, cfg.GetString("button_hover", "button_hover.png")) ?? ButtonHover;
+            Panel = LoadTexture(dir, cfg.GetString("panel", "panel.png")) ?? Panel;
+            Preview = LoadTexture(dir, cfg.GetString("preview", "preview.png")) ?? Preview;
+
+            List<KeyValuePair<string, string>> anims = cfg.GetAllWithPrefix("anim ");
+            for (int i = 0; i < anims.Count; i++)
+            {
+                int mood;
+                if (!TryParseMood(anims[i].Key, out mood))
+                {
+                    Log.Warn("Pack '" + folder + "' declares unknown animation '" + anims[i].Key + "'");
+                    continue;
+                }
+
+                AnimationClip clip = ParseGridAnimation(dir, anims[i].Key, anims[i].Value);
+                if (clip != null)
+                {
+                    _clips[mood].Add(clip);
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Builds a clip from a uniform sprite-sheet grid:
+        /// <c>anim idle = idle.png, frames=24, cols=6, fps=12, loop=true</c>
+        /// </summary>
+        private static AnimationClip ParseGridAnimation(string dir, string name, string spec)
         {
             Dictionary<string, string> attrs = new Dictionary<string, string>();
             string file = TextConfig.ParseAttributeList(spec, attrs);
@@ -255,27 +379,47 @@ namespace ClippyAssistant
                 return null;
             }
 
-            SpriteAnimation anim = new SpriteAnimation();
-            anim.Name = name;
-            anim.Sheet = sheet;
-            anim.Frames = Mathf.Max(1, Mathf.RoundToInt(
+            int frames = Mathf.Max(1, Mathf.RoundToInt(
                 TextConfig.ParseFloat(TextConfig.Attribute(attrs, "frames", "1"), 1f)));
-            anim.Columns = Mathf.Max(1, Mathf.RoundToInt(
+            int columns = Mathf.Max(0, Mathf.RoundToInt(
                 TextConfig.ParseFloat(TextConfig.Attribute(attrs, "cols", "0"), 0f)));
-            anim.Fps = Mathf.Max(0.1f,
+            float fps = Mathf.Max(0.1f,
                 TextConfig.ParseFloat(TextConfig.Attribute(attrs, "fps", "12"), 12f));
-            anim.Loop = TextConfig.ParseBool(TextConfig.Attribute(attrs, "loop", "true"), true);
+            bool loop = TextConfig.ParseBool(TextConfig.Attribute(attrs, "loop", "true"), true);
 
-            if (anim.Columns <= 0)
+            if (columns <= 0)
             {
-                anim.Columns = anim.Frames;   // single horizontal strip
+                columns = frames;      // a single horizontal strip
             }
-            anim.Columns = Mathf.Min(anim.Columns, anim.Frames);
-            anim.Rows = Mathf.CeilToInt(anim.Frames / (float)anim.Columns);
-            return anim;
+            columns = Mathf.Min(columns, frames);
+            int rows = Mathf.CeilToInt(frames / (float)columns);
+
+            AnimationClip clip = new AnimationClip();
+            clip.Name = name;
+            clip.Sheet = sheet;
+            clip.Loop = loop;
+            clip.UseExitBranching = false;
+
+            float duration = 1f / fps;
+            float w = 1f / columns;
+            float h = 1f / rows;
+
+            AnimationFrame[] parsed = new AnimationFrame[frames];
+            for (int i = 0; i < frames; i++)
+            {
+                int col = i % columns;
+                int row = i / columns;
+                AnimationFrame frame = new AnimationFrame();
+                frame.Duration = duration;
+                // Sheets are authored top-left first; uv coords start bottom-left.
+                frame.Overlays = new Rect[] { new Rect(col * w, 1f - (row + 1) * h, w, h) };
+                parsed[i] = frame;
+            }
+            clip.Frames = parsed;
+            return clip;
         }
 
-        private static Texture2D LoadTexture(string dir, string file)
+        internal static Texture2D LoadTexture(string dir, string file)
         {
             if (file == null || file.Length == 0)
             {
@@ -333,7 +477,7 @@ namespace ClippyAssistant
             return false;
         }
 
-        /// <summary>Maps a mood name written in a tip file onto a Mood.</summary>
+        /// <summary>Maps a mood name written in a tip file onto a mood constant.</summary>
         public static int MoodFromString(string name, int fallback)
         {
             int mood;

@@ -30,8 +30,10 @@ namespace ClippyAssistant
         private GameObject _fallbackEventSystem;
 
         // Animation state.
+        private readonly Animator _animator = new Animator();
+        private AnimationFrame _lastDrawnFrame;
+        private AudioSource _voice;
         private int _mood = Mood.Idle;
-        private float _moodTime;
         private bool _moodIsOneShot;
 
         // Tip scheduling. All times are unscaled: the game pauses time, we should not.
@@ -66,6 +68,13 @@ namespace ClippyAssistant
             // Pick up Besiege's font, button animation and click sound before any
             // UI is built, so the assistant matches the game's own menus.
             BesiegeSkin.Resolve(gameObject);
+
+            // Separate from the UI click source so character voice and button
+            // clicks can be mixed independently.
+            _voice = gameObject.AddComponent<AudioSource>();
+            _voice.playOnAwake = false;
+            _voice.loop = false;
+            _voice.spatialBlend = 0f;
 
             UIBuilder.CreateCanvas(gameObject, CanvasSortingOrder);
             _view = new AssistantView(gameObject, _settings);
@@ -365,11 +374,22 @@ namespace ClippyAssistant
 
         // -- animation ---------------------------------------------------------------
 
+        /// <summary>
+        /// Starts a mood. A one-shot plays through and then settles back to the
+        /// resting mood; a looping mood keeps going until something replaces it.
+        /// </summary>
         private void SetMood(int mood, bool oneShot)
         {
             _mood = mood;
-            _moodTime = 0f;
             _moodIsOneShot = oneShot;
+
+            AnimationClip clip = _pack != null ? _pack.Get(mood) : null;
+            if (clip == null)
+            {
+                return;
+            }
+            _lastDrawnFrame = null;
+            _animator.Play(clip);
         }
 
         private int BaseMood
@@ -377,42 +397,72 @@ namespace ClippyAssistant
             get { return _view.BubbleVisible ? Mood.Talk : Mood.Idle; }
         }
 
-        private void UpdateAnimation()
+        /// <summary>
+        /// Plays the clip a frame asks for, the way clippy.js does: the sound is
+        /// tied to the frame, so it fires as that frame comes up.
+        /// </summary>
+        private void PlayFrameSound(AnimationFrame frame)
         {
-            SpriteAnimation anim = _pack.Get(_mood);
-            if (anim == null)
+            if (!_settings.Sound || frame.Sound == null || _voice == null || _pack == null)
             {
                 return;
             }
 
-            _moodTime += Time.unscaledDeltaTime;
-            int frame = (int)(_moodTime * anim.Fps);
-
-            if (frame >= anim.Frames)
+            AudioClip clip = _pack.GetSound(frame.Sound);
+            if (clip != null)
             {
-                if (anim.Loop && !_moodIsOneShot)
+                _voice.PlayOneShot(clip, Mathf.Clamp01(_settings.SoundVolume));
+            }
+        }
+
+        private void UpdateAnimation()
+        {
+            if (_animator.Clip == null)
+            {
+                SetMood(_mood, _moodIsOneShot);
+                if (_animator.Clip == null)
                 {
-                    frame = frame % anim.Frames;
-                }
-                else
-                {
-                    int next = BaseMood;
-                    if (next != _mood)
-                    {
-                        SetMood(next, false);
-                        anim = _pack.Get(_mood);
-                        frame = 0;
-                    }
-                    else
-                    {
-                        // Already in the resting mood: hold on its last frame.
-                        _moodIsOneShot = false;
-                        frame = anim.Loop ? frame % anim.Frames : anim.Frames - 1;
-                    }
+                    return;
                 }
             }
 
-            _view.SetFrame(anim, frame);
+            _animator.Update(Time.unscaledDeltaTime);
+
+            AnimationFrame frame = _animator.Current;
+            if (frame != null && frame != _lastDrawnFrame)
+            {
+                _lastDrawnFrame = frame;
+                _view.SetFrame(_animator.Clip, frame);
+                PlayFrameSound(frame);
+            }
+
+            // An animation that holds on its last frame waiting to be exited is how
+            // clippy.js agents idle. Ask it to exit once the mood no longer applies,
+            // so it plays its designed way out instead of cutting.
+            if (_animator.Waiting)
+            {
+                int resting = BaseMood;
+                if (_moodIsOneShot || _mood != resting)
+                {
+                    _animator.RequestExit();
+                }
+                return;
+            }
+
+            if (_animator.Finished)
+            {
+                int next = BaseMood;
+                if (_moodIsOneShot || next != _mood)
+                {
+                    SetMood(next, false);
+                }
+                else
+                {
+                    // Resting mood that ran out of frames: pick a fresh take on it,
+                    // which lets a pack with several idle animations vary them.
+                    SetMood(_mood, false);
+                }
+            }
         }
 
         // -- per-frame ---------------------------------------------------------------

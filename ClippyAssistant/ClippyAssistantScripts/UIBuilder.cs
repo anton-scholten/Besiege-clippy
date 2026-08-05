@@ -99,15 +99,33 @@ namespace ClippyAssistant
                 ? Image.Type.Sliced
                 : Image.Type.Simple;
             image.raycastTarget = true;
+
+            // A uGUI Image with no sprite draws an opaque white quad. Start
+            // transparent so a missing texture shows as nothing rather than as a
+            // mystery white rectangle; callers that tint it set a colour anyway.
+            if (sprite == null)
+            {
+                image.color = new Color(1f, 1f, 1f, 0f);
+            }
             return image;
         }
 
         public static Text CreateText(string name, Transform parent, int fontSize, Color colour,
                                       TextAnchor alignment)
         {
+            return CreateText(name, parent, fontSize, colour, alignment, false);
+        }
+
+        /// <summary>
+        /// <paramref name="bodyText"/> marks mixed-case prose, which needs a font
+        /// that actually has lowercase glyphs. See BesiegeSkin.BodyFont.
+        /// </summary>
+        public static Text CreateText(string name, Transform parent, int fontSize, Color colour,
+                                      TextAnchor alignment, bool bodyText)
+        {
             RectTransform rect = CreateRect(name, parent);
             Text text = rect.gameObject.AddComponent<Text>();
-            text.font = DefaultFont;
+            text.font = bodyText ? BesiegeSkin.BodyFont : DefaultFont;
             text.fontSize = fontSize;
             text.color = colour;
             text.alignment = alignment;

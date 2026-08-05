@@ -28,6 +28,10 @@ namespace ClippyAssistant
         /// <summary>Automatic idle tips, as opposed to event-triggered ones.</summary>
         public bool AutoTips = true;
 
+        /// <summary>Play the character's own voice clips, if its pack ships any.</summary>
+        public bool Sound = true;
+        public float SoundVolume = 0.7f;
+
         /// <summary>Seconds between idle tips.</summary>
         public float TipInterval = 75f;
 
@@ -59,6 +63,8 @@ namespace ClippyAssistant
                     s.ShowInBuilder = cfg.GetBool("show_in_builder", s.ShowInBuilder);
                     s.ShowInSimulation = cfg.GetBool("show_in_simulation", s.ShowInSimulation);
                     s.AutoTips = cfg.GetBool("auto_tips", s.AutoTips);
+                    s.Sound = cfg.GetBool("sound", s.Sound);
+                    s.SoundVolume = cfg.GetFloat("sound_volume", s.SoundVolume);
                     s.TipInterval = cfg.GetFloat("tip_interval", s.TipInterval);
                     s.Scale = cfg.GetFloat("scale", s.Scale);
                     s.AnchorX = cfg.GetFloat("anchor_x", s.AnchorX);
@@ -102,6 +108,8 @@ namespace ClippyAssistant
                 sb.AppendLine("show_in_simulation = " + Bool(ShowInSimulation));
                 sb.AppendLine();
                 sb.AppendLine("auto_tips = " + Bool(AutoTips));
+                sb.AppendLine("sound = " + Bool(Sound));
+                sb.AppendLine("sound_volume = " + Num(SoundVolume));
                 sb.AppendLine("tip_interval = " + Num(TipInterval));
                 sb.AppendLine("scale = " + Num(Scale));
                 sb.AppendLine("anchor_x = " + Num(AnchorX));
@@ -127,6 +135,7 @@ namespace ClippyAssistant
             }
             TipInterval = Mathf.Clamp(TipInterval, 15f, 600f);
             Scale = Mathf.Clamp(Scale, 0.5f, 2.5f);
+            SoundVolume = Mathf.Clamp01(SoundVolume);
             AnchorX = Mathf.Clamp01(AnchorX);
             AnchorY = Mathf.Clamp01(AnchorY);
         }

@@ -248,6 +248,57 @@ grep -nE '(public|private|protected|internal) +([A-Z]\w*) +\2 *[=;{]' *.cs
 
 The same caution applies to a local or parameter named after its own type.
 
+## Besiege shadows four Unity types
+
+Besiege declares public classes in the **global namespace** whose names collide
+with Unity's. Because C# checks the global namespace before `using` directives, a
+mod that writes `using UnityEngine.UI;` and then `Slider` gets **Besiege's Slider
+block**, not the UI widget — with a baffling error like "Type `Slider' does not
+contain a definition for `value'", helpfully pointing at `Assembly-CSharp.dll`.
+
+The complete list, from reflecting over the game assembly:
+
+| Unity type | shadowed by a Besiege global class |
+| --- | --- |
+| `UnityEngine.UI.Slider` | yes |
+| `UnityEngine.UI.Scrollbar` | yes |
+| `UnityEngine.LOD` | yes |
+| `UnityEngine.Particle` | yes |
+
+Nothing else in `UnityEngine`, `UnityEngine.UI` or `UnityEngine.EventSystems`
+collides, so `Text`, `Image`, `Button`, `Canvas`, `RawImage` and friends are safe
+unqualified. Write `UnityEngine.UI.Slider` in full for those four. This is the
+same hazard as `ModIO` above, and the reason this mod fully qualifies every
+`Modding` type.
+
+## The block mapper is mesh UI, not uGUI
+
+The panel that appears when you click a block to edit its properties is **not**
+uGUI. It is mesh-based UI drawn in world space: `Modding.Mapper.SelectorElements`
+hands out `MakeText` (returning a `DynamicText`), `MakeBox` and `MakeTexture`
+(returning `MeshRenderer`s) positioned by `Vector3`, and `BlockMapper` places it
+via `COMPONENT_Z` / `upperLeft` / `lowerRight`.
+
+`MSlider`, `MToggle` and friends are *data models* (`MapperType` subclasses) with
+`Value`/`IsActive` and serialisation — not widgets. The widgets are pooled
+`BlockMapperInternal.ParameterWidget` objects bound to a `SaveableDataHolder`,
+i.e. to a specific block or entity.
+
+Consequences for a mod that wants a mapper-styled window of its own:
+
+- You cannot reuse the mapper's widgets for non-block settings; they are bound to
+  a data holder and to the mapper's own container.
+- `SelectorMaterials` (which exposes `LightBackground`, `DarkBackground`,
+  `DarkElement`, `RedHighlight`) has a non-public constructor taking
+  `InternalModding.Mapper.CustomSelectorReferences` — and `InternalModding` is
+  blacklisted for mods, so those materials are only reachable from inside a custom
+  mapper selector.
+
+So a standalone panel has to reproduce the *look* rather than reuse the
+machinery: dark slab, capitalised label on the left, control on the right, pale
+fill for active toggles and slider fills. This mod keeps that palette in the
+character pack (`panel_*` keys) so it stays skinnable.
+
 ## Matching Besiege's UI style
 
 Besiege's menus have a recognisable look: a heavy humanist font, capitalised
@@ -271,6 +322,21 @@ methods from its own pointer handlers.
 Use `Resources.FindObjectsOfTypeAll<T>()` rather than `FindObjectOfType<T>()` to
 locate prototypes: a lot of menu UI lives on inactive objects, which the latter
 skips.
+
+**Check the font before you trust it with prose.** Besiege writes its UI entirely
+in capitals, so its font may be a non-dynamic atlas baked with no lowercase
+glyphs. Handing that font a mixed-case sentence renders *nothing* — the result is
+a blank panel that reads like a mystery white rectangle, not like a font problem.
+Test it, and keep the stock font for body text:
+
+```csharp
+bool usable    = font.dynamic || font.HasCharacter('A');
+bool lowercase = font.dynamic || (font.HasCharacter('a') && font.HasCharacter('e'));
+```
+
+Related: a uGUI `Image` with a null `sprite` draws an **opaque white quad**, so a
+texture that failed to load also surfaces as an unexplained white rectangle
+rather than as nothing. Default such images to transparent.
 
 One caveat on the click sound: `SoundOnClickUI.audioSource` points at an
 AudioSource in whatever scene the prototype came from, so copying the component

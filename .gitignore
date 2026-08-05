@@ -1,2 +1,8 @@
 __pycache__/
 *.pyc
+
+# Downloaded clippy.js agents (Microsoft Office Assistant artwork and sounds).
+# Fetched locally by tools/fetch_agents.py; not redistributed with this mod.
+ClippyAssistant/Characters/*/agent.js
+ClippyAssistant/Characters/*/map.png
+ClippyAssistant/Characters/*/sounds/
