@@ -4,14 +4,20 @@ using UnityEngine.SceneManagement;
 
 namespace ClippyAssistant
 {
-    /// <summary>Where the player currently is. Drives which tip pool is used.</summary>
-    public enum Context
+    /// <summary>
+    /// Where the player currently is. Drives which tip pool is used.
+    ///
+    /// int constants rather than an enum: Besiege's in-game script compiler
+    /// segfaults on any enum declaration. See <see cref="Mood"/> and
+    /// docs/MODDING-NOTES.md.
+    /// </summary>
+    public static class Context
     {
-        Unknown,
-        MainMenu,
-        LevelSelect,
-        Builder,
-        Simulation
+        public const int Unknown = 0;
+        public const int MainMenu = 1;
+        public const int LevelSelect = 2;
+        public const int Builder = 3;
+        public const int Simulation = 4;
     }
 
     /// <summary>
@@ -30,7 +36,7 @@ namespace ClippyAssistant
         /// </summary>
         public static bool Simulating;
 
-        public static Context Current { get; private set; }
+        public static int Current { get; private set; }
 
         public static string SceneName { get; private set; }
 
@@ -47,14 +53,14 @@ namespace ClippyAssistant
                 // Scene manager can be unavailable very early during startup.
             }
 
-            Context context = Classify(scene);
+            int context = Classify(scene);
             bool changed = context != Current || scene != SceneName;
             Current = context;
             SceneName = scene;
             return changed;
         }
 
-        private static Context Classify(string scene)
+        private static int Classify(string scene)
         {
             string name = (scene == null ? "" : scene).ToUpperInvariant();
 
@@ -70,7 +76,7 @@ namespace ClippyAssistant
         }
 
         /// <summary>Tip pool name for a context, matching the Tips/*.txt file names.</summary>
-        public static string PoolFor(Context context)
+        public static string PoolFor(int context)
         {
             switch (context)
             {
@@ -82,7 +88,7 @@ namespace ClippyAssistant
             return "builder";
         }
 
-        public static string Describe(Context context)
+        public static string Describe(int context)
         {
             switch (context)
             {
@@ -98,7 +104,7 @@ namespace ClippyAssistant
         /// Whether the mod is set to show itself here at all. Menus, the builder and
         /// simulation can each be turned off independently.
         /// </summary>
-        public static bool VisibleIn(Context context, AssistantSettings settings)
+        public static bool VisibleIn(int context, AssistantSettings settings)
         {
             switch (context)
             {

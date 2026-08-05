@@ -30,7 +30,7 @@ namespace ClippyAssistant
         private GameObject _fallbackEventSystem;
 
         // Animation state.
-        private Mood _mood = Mood.Idle;
+        private int _mood = Mood.Idle;
         private float _moodTime;
         private bool _moodIsOneShot;
 
@@ -361,14 +361,14 @@ namespace ClippyAssistant
 
         // -- animation ---------------------------------------------------------------
 
-        private void SetMood(Mood mood, bool oneShot)
+        private void SetMood(int mood, bool oneShot)
         {
             _mood = mood;
             _moodTime = 0f;
             _moodIsOneShot = oneShot;
         }
 
-        private Mood BaseMood
+        private int BaseMood
         {
             get { return _view.BubbleVisible ? Mood.Talk : Mood.Idle; }
         }
@@ -392,7 +392,7 @@ namespace ClippyAssistant
                 }
                 else
                 {
-                    Mood next = BaseMood;
+                    int next = BaseMood;
                     if (next != _mood)
                     {
                         SetMood(next, false);

@@ -171,6 +171,55 @@ same way, so this is worth doing across the board rather than case by case.
 Note that `mcs` stops after an `error 234`, so one of these can mask every other
 error in the assembly.
 
+## ScriptAssemblies cannot contain `enum` declarations
+
+This is the big one. Besiege's in-game C# compiler **segfaults on any enum
+declaration**. Not an error — a SIGSEGV that kills the game process during mod
+loading, before it writes anything useful to `Player.log`.
+
+A two-line file is enough to reproduce it:
+
+```csharp
+public enum E { A, B }
+```
+
+```
+at (wrapper managed-to-native) System.Reflection.Emit.TypeBuilder.create_runtime_class
+at System.Reflection.Emit.TypeBuilder.CreateType ()
+at Mono.CSharp.TypeDefinition.CloseContainer ()
+...
+Got a SIGSEGV while executing native code.
+```
+
+It fails identically regardless of the enum's name, namespace, member count,
+explicit underlying type (`: int`), nesting, or compiler flags (`-noconfig`,
+`-sdk:2`, with or without any `-r:` references). Equivalent `class` declarations
+are fine, so it is specific to emitting enum types through Reflection.Emit in
+this Mono build (Unity 5.4.0f3, Linux).
+
+Use int constants instead:
+
+```csharp
+public static class Mood
+{
+    public const int Idle = 0;
+    public const int Talk = 1;
+    public const int Count = 2;
+}
+```
+
+…and type the variables as `int`. `switch` over the constants still works, and
+an array indexed by the constant replaces `Dictionary<TEnum, V>` nicely.
+
+This only affects ScriptAssemblies. A pre-compiled `<Assembly>` DLL built by a
+normal toolchain can contain enums, because the game never compiles it.
+
+**Verify before launching.** Because a compile crash locks you out of the game,
+`tools/verify-build.sh` runs the game's own compiler offline — it loads Besiege's
+`libmono.so` and calls `Mono.CSharp.CompilerCallableEntryPoint.InvokeCompiler` in
+`mcs.dll`, the same code path the game uses, so it reproduces these failures on
+the command line in about a second.
+
 ## Never name a member after its own type
 
 This is legal C# — the spec's "Color Color" rule (§7.6.4.1) explicitly allows a

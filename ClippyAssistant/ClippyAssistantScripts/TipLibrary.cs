@@ -13,9 +13,9 @@ namespace ClippyAssistant
         // type is legal C# (the spec's "Color Color" case), but it sends Besiege's
         // in-game Mono compiler into an infinite recursion that takes the whole
         // game down with a SIGABRT before it can report any error.
-        public Mood Emotion = Mood.Talk;
+        public int Emotion = Mood.Talk;
 
-        public Tip(string text, Mood emotion)
+        public Tip(string text, int emotion)
         {
             Text = text;
             Emotion = emotion;
@@ -111,7 +111,7 @@ namespace ClippyAssistant
                 pool = pool.Substring(0, dot);
             }
 
-            Mood defaultMood = Mood.Talk;
+            int defaultMood = Mood.Talk;
             string[] lines = content.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
 
             for (int i = 0; i < lines.Length; i++)
@@ -142,7 +142,7 @@ namespace ClippyAssistant
                     continue;
                 }
 
-                Mood mood = defaultMood;
+                int mood = defaultMood;
                 string text = line;
 
                 // "mood | text", but only when the prefix really is a mood word --
@@ -150,7 +150,7 @@ namespace ClippyAssistant
                 int bar = line.IndexOf('|');
                 if (bar > 0)
                 {
-                    Mood parsed;
+                    int parsed;
                     if (CharacterPack.TryParseMood(line.Substring(0, bar), out parsed))
                     {
                         mood = parsed;

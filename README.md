@@ -119,8 +119,15 @@ Two decisions worth knowing about:
 **It ships as source, not a DLL.** Besiege's mod loader supports `ScriptAssembly`,
 where the game compiles the mod's `.cs` files itself at load time. That removes
 the need for a C# toolchain to build or modify this mod — a text editor is enough.
-The trade-off is no compile-time checking outside the game; watch the console with
-`show_logs true` after editing.
+
+The catch: that compiler is ancient and fragile, and a bad enough failure kills
+the game during startup rather than reporting an error. So **run
+`./tools/verify-build.sh` after editing any `.cs` file.** It compiles the mod with
+Besiege's *own* compiler offline (by hosting the game's `libmono.so` and calling
+into its `mcs.dll`), reproducing those failures on the command line in a second
+instead of via a game launch. Two constructs to avoid are documented in
+[docs/MODDING-NOTES.md](docs/MODDING-NOTES.md): **`enum` declarations crash it
+outright**, and so does naming a member after its own type.
 
 **The overlay is uGUI, not `OnGUI`.** Besiege's own HUD and menus are Screen Space
 Overlay canvases, and Unity draws those on top of all IMGUI output — an `OnGUI`
@@ -137,13 +144,21 @@ verified against the official documentation at
 [mod.besiege.co.uk](http://mod.besiege.co.uk/articles/Introduction.html) and
 against the game's own assemblies.
 
-The first in-game launch surfaced one compile error: Besiege bundles the mod.io
-SDK, whose global `ModIO` namespace shadows the `Modding.ModIO` class. That's
-fixed — all `Modding` types are now fully qualified — and every Unity and
-`Modding` API member the mod uses has since been checked against the game's own
-assemblies. See [docs/MODDING-NOTES.md](docs/MODDING-NOTES.md) for the details.
+**The mod now compiles cleanly under Besiege's own compiler**, verified offline
+with `./tools/verify-build.sh`. Getting there took three fixes, all found the hard
+way and all written up in [docs/MODDING-NOTES.md](docs/MODDING-NOTES.md):
 
-Data files are validated too: the character pack's sheet geometry, all 14 tip
-pools, and `Mod.xml`. **A successful load has not been confirmed yet** — because
-Besiege compiles the C# at load time, only a launch can prove it. Errors appear in
-`Player.log` and in the in-game console with `show_logs true`.
+1. Besiege bundles the mod.io SDK, whose global `ModIO` namespace shadows the
+   `Modding.ModIO` class. All `Modding` types are now fully qualified.
+2. A member named after its own type (`Tip.Mood` of type `Mood`) — legal C#, but
+   it sent the in-game compiler into infinite recursion and killed the game.
+3. **Any `enum` declaration segfaults the in-game compiler.** `Mood` and `Context`
+   are now int constants.
+
+Also verified: every Unity and `Modding` API member used exists in the game's
+assemblies; no blacklisted namespace is referenced; the character pack's sheet
+geometry, all 14 tip pools, and `Mod.xml` all parse.
+
+**Runtime behaviour has not been confirmed yet** — compiling is not the same as
+working. Errors at runtime appear in `Player.log` and in the in-game console with
+`show_logs true`.

@@ -4,18 +4,29 @@ using UnityEngine;
 
 namespace ClippyAssistant
 {
-    /// <summary>Emotional states the assistant can be drawn in.</summary>
-    public enum Mood
+    /// <summary>
+    /// Emotional states the assistant can be drawn in, used as indices into a
+    /// pack's animation table.
+    ///
+    /// These are int constants and not an enum for a hard reason: Besiege's
+    /// in-game script compiler segfaults inside Reflection.Emit on *any* enum
+    /// declaration, and it takes the whole game down with it before it can report
+    /// anything. Do not turn this back into an enum. See docs/MODDING-NOTES.md.
+    /// </summary>
+    public static class Mood
     {
-        Idle,
-        Talk,
-        Greet,
-        Idea,
-        Alert,
-        Celebrate,
-        Sad,
-        Think,
-        Leave
+        public const int Idle = 0;
+        public const int Talk = 1;
+        public const int Greet = 2;
+        public const int Idea = 3;
+        public const int Alert = 4;
+        public const int Celebrate = 5;
+        public const int Sad = 6;
+        public const int Think = 7;
+        public const int Leave = 8;
+
+        /// <summary>Number of states, i.e. the size of a pack's animation table.</summary>
+        public const int Count = 9;
     }
 
     /// <summary>
@@ -88,8 +99,8 @@ namespace ClippyAssistant
         public Color TextColour = new Color32(34, 38, 46, 255);
         public Color DimTextColour = new Color32(108, 114, 126, 255);
 
-        private readonly Dictionary<Mood, SpriteAnimation> _animations =
-            new Dictionary<Mood, SpriteAnimation>();
+        private readonly SpriteAnimation[] _animations = new SpriteAnimation[Mood.Count];
+        private int _animationCount;
 
         public bool IsUsable
         {
@@ -97,16 +108,24 @@ namespace ClippyAssistant
         }
 
         /// <summary>Animation for a mood, falling back to Idle when a pack omits it.</summary>
-        public SpriteAnimation Get(Mood mood)
+        public SpriteAnimation Get(int mood)
         {
-            SpriteAnimation anim;
-            if (_animations.TryGetValue(mood, out anim) && anim != null && anim.Sheet != null)
+            if (mood >= 0 && mood < _animations.Length)
             {
-                return anim;
+                SpriteAnimation anim = _animations[mood];
+                if (anim != null && anim.Sheet != null)
+                {
+                    return anim;
+                }
             }
-            if (mood != Mood.Idle && _animations.TryGetValue(Mood.Idle, out anim))
+
+            if (mood != Mood.Idle)
             {
-                return anim;
+                SpriteAnimation idle = _animations[Mood.Idle];
+                if (idle != null && idle.Sheet != null)
+                {
+                    return idle;
+                }
             }
             return null;
         }
@@ -187,7 +206,7 @@ namespace ClippyAssistant
                 List<KeyValuePair<string, string>> anims = cfg.GetAllWithPrefix("anim ");
                 for (int i = 0; i < anims.Count; i++)
                 {
-                    Mood mood;
+                    int mood;
                     if (!TryParseMood(anims[i].Key, out mood))
                     {
                         Log.Warn("Pack '" + folder + "' declares unknown animation '" + anims[i].Key + "'");
@@ -197,6 +216,10 @@ namespace ClippyAssistant
                     SpriteAnimation anim = ParseAnimation(dir, anims[i].Key, anims[i].Value);
                     if (anim != null)
                     {
+                        if (pack._animations[mood] == null)
+                        {
+                            pack._animationCount++;
+                        }
                         pack._animations[mood] = anim;
                     }
                 }
@@ -213,7 +236,7 @@ namespace ClippyAssistant
                 return null;
             }
 
-            Log.Info("Loaded character '" + pack.Name + "' (" + pack._animations.Count + " animations)");
+            Log.Info("Loaded character '" + pack.Name + "' (" + pack._animationCount + " animations)");
             return pack;
         }
 
@@ -287,7 +310,7 @@ namespace ClippyAssistant
             }
         }
 
-        public static bool TryParseMood(string name, out Mood mood)
+        public static bool TryParseMood(string name, out int mood)
         {
             mood = Mood.Idle;
             if (name == null)
@@ -311,9 +334,9 @@ namespace ClippyAssistant
         }
 
         /// <summary>Maps a mood name written in a tip file onto a Mood.</summary>
-        public static Mood MoodFromString(string name, Mood fallback)
+        public static int MoodFromString(string name, int fallback)
         {
-            Mood mood;
+            int mood;
             if (TryParseMood(name, out mood))
             {
                 return mood;
