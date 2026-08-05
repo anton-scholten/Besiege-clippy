@@ -1,4 +1,3 @@
-using Modding;
 using UnityEngine;
 
 namespace ClippyAssistant
@@ -8,7 +7,7 @@ namespace ClippyAssistant
     /// mod is loaded -- at game start, because Mod.xml declares LoadInTitleScreen so
     /// the assistant can also help on the main menu.
     /// </summary>
-    public class ClippyMod : ModEntryPoint
+    public class ClippyMod : Modding.ModEntryPoint
     {
         private const string HostName = "ClippyAssistant";
 

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Modding;
 using UnityEngine;
 
 namespace ClippyAssistant
@@ -72,13 +71,13 @@ namespace ClippyAssistant
             TipLibrary library = new TipLibrary();
             try
             {
-                if (!ModIO.ExistsDirectory(TipsDir, false))
+                if (!Modding.ModIO.ExistsDirectory(TipsDir, false))
                 {
                     Log.Warn("No Tips directory found - the assistant will have nothing to say.");
                     return library;
                 }
 
-                string[] files = ModIO.GetFiles(TipsDir, "*.txt", false);
+                string[] files = Modding.ModIO.GetFiles(TipsDir, "*.txt", false);
                 for (int i = 0; i < files.Length; i++)
                 {
                     string file = TextConfig.FileName(files[i]);
@@ -86,7 +85,7 @@ namespace ClippyAssistant
                     {
                         continue;
                     }
-                    library.ParseFile(file, ModIO.ReadAllText(TipsDir + "/" + file, false));
+                    library.ParseFile(file, Modding.ModIO.ReadAllText(TipsDir + "/" + file, false));
                 }
             }
             catch (Exception e)

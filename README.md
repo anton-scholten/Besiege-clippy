@@ -128,8 +128,13 @@ verified against the official documentation at
 [mod.besiege.co.uk](http://mod.besiege.co.uk/articles/Introduction.html) and
 against the game's own assemblies.
 
-The mod is installed and its data files are validated — the character pack's sheet
-geometry, all 14 tip pools, and `Mod.xml` all check out — but **it has not been run
-in-game yet**. Because the C# is compiled by Besiege at load time rather than ahead
-of time, the first launch is what will surface any compile errors; they appear in
-the in-game console with `show_logs true`, and in `Player.log`.
+The first in-game launch surfaced one compile error: Besiege bundles the mod.io
+SDK, whose global `ModIO` namespace shadows the `Modding.ModIO` class. That's
+fixed — all `Modding` types are now fully qualified — and every Unity and
+`Modding` API member the mod uses has since been checked against the game's own
+assemblies. See [docs/MODDING-NOTES.md](docs/MODDING-NOTES.md) for the details.
+
+Data files are validated too: the character pack's sheet geometry, all 14 tip
+pools, and `Mod.xml`. **A successful load has not been confirmed yet** — because
+Besiege compiles the C# at load time, only a launch can prove it. Errors appear in
+`Player.log` and in the in-game console with `show_logs true`.

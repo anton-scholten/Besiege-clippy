@@ -122,10 +122,52 @@ Bonus: uGUI graphics that are raycast targets on a canvas with a
 the game already checks before acting on a click. That is what stops a click on
 the assistant from also placing a block in the world.
 
+## `ModIO` is ambiguous — always fully qualify `Modding` types
+
+Besiege bundles the **mod.io** SDK, which declares a global namespace called
+`ModIO` (with `ModIO.API`, `ModIO.UI`, `ModIO.IPlatformIO`, …). That namespace
+shadows the `Modding.ModIO` *class*, because C# resolves a name against the
+enclosing namespace chain — including the global namespace — before it consults
+`using` directives. So this looks right and does not compile:
+
+```csharp
+using Modding;
+
+namespace MyMod {
+    class Foo {
+        void Bar() { ModIO.ExistsFile("x", false); }
+        //           ^ binds to the global mod.io namespace, not Modding.ModIO
+    }
+}
+```
+
+```
+error 234: The type or namespace name `ExistsFile' does not exist
+           in the namespace `ModIO'. Are you missing an assembly reference?
+```
+
+Confusingly, `ModIO.IPlatformIO` in the SDK has methods with the same names
+(`CreateDirectory`, `GetDirectories`, `DeleteFile`), so the error reads like a
+missing method rather than a resolution problem.
+
+A `using ModIO = Modding.ModIO;` alias works only if it is written *inside* the
+namespace body — at compilation-unit level the global namespace still wins. This
+mod avoids the whole question by fully qualifying every `Modding` type
+(`Modding.ModIO`, `Modding.Events`, `Modding.Blocks.Block`, …) and importing no
+`Modding` namespaces at all. Besiege also has global classes named `Block`,
+`Player` and `Level`, which would shadow `Modding.Blocks.Block` and friends the
+same way, so this is worth doing across the board rather than case by case.
+
+Note that `mcs` stops after an `error 234`, so one of these can mask every other
+error in the assembly.
+
 ## Things that bit, or nearly did
 
 - `mod.besiege.co.uk` serves the docs over plain HTTP with a broken TLS handshake
   on HTTPS. Fetch it over HTTP.
+- Resource loading is case-sensitive on Linux, and several Workshop mods authored
+  on Windows fail on it (`Fire.ogg` declared, `fire.ogg` on disk). If a resource
+  "cannot be opened", check the case before anything else.
 - `ModConsole.RegisterCommand` exists, but its `CommandHandler` delegate isn't in
   the documented API surface and the signature couldn't be confirmed from
   metadata. This mod uses an in-game options panel instead of console commands.

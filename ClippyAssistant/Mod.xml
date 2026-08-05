@@ -1,8 +1,8 @@
-<Mod>
+﻿<Mod>
 
 	<!-- General information about the mod. -->
 	<Name>Clippy Assistant</Name>
-	<Author>anton</Author>
+	<Author>wizz6rd</Author>
 	<Version>1.0.0</Version>
 
 	<Description>
@@ -54,4 +54,8 @@ builder and during simulation. Character art is swappable.
 		<Texture name="clippy-thumb" path="thumb.png" />
 	</Resources>
 
+
+
+<!-- This value is automatically generated. Do not change it or you may break machine&level save files. -->
+<ID>e781508b-39fe-4a34-a98a-c2a2ab265775</ID>
 </Mod>

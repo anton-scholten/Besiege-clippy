@@ -1,4 +1,3 @@
-using Modding;
 using UnityEngine;
 
 namespace ClippyAssistant
@@ -31,7 +30,7 @@ namespace ClippyAssistant
         {
             try
             {
-                ModConsole.Log(Prefix + message);
+                Modding.ModConsole.Log(Prefix + message);
             }
             catch
             {

@@ -1,5 +1,4 @@
 using System;
-using Modding;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -26,7 +25,7 @@ namespace ClippyAssistant
     public static class GameContext
     {
         /// <summary>
-        /// Tracked from Events.OnSimulationToggle rather than polled, because
+        /// Tracked from Modding.Events.OnSimulationToggle rather than polled, because
         /// Modding.Game touches objects that only exist inside a level.
         /// </summary>
         public static bool Simulating;

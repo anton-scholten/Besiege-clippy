@@ -1,6 +1,5 @@
 using System;
 using System.Text;
-using Modding;
 using UnityEngine;
 
 namespace ClippyAssistant
@@ -51,9 +50,9 @@ namespace ClippyAssistant
             AssistantSettings s = new AssistantSettings();
             try
             {
-                if (ModIO.ExistsFile(FileName, true))
+                if (Modding.ModIO.ExistsFile(FileName, true))
                 {
-                    TextConfig cfg = TextConfig.Parse(ModIO.ReadAllText(FileName, true));
+                    TextConfig cfg = TextConfig.Parse(Modding.ModIO.ReadAllText(FileName, true));
                     s.Enabled = cfg.GetBool("enabled", s.Enabled);
                     s.Character = cfg.GetString("character", s.Character);
                     s.ShowInMenus = cfg.GetBool("show_in_menus", s.ShowInMenus);
@@ -108,11 +107,11 @@ namespace ClippyAssistant
                 sb.AppendLine("anchor_x = " + Num(AnchorX));
                 sb.AppendLine("anchor_y = " + Num(AnchorY));
 
-                if (!ModIO.ExistsDirectory(DirName, true))
+                if (!Modding.ModIO.ExistsDirectory(DirName, true))
                 {
-                    ModIO.CreateDirectory(DirName, true);
+                    Modding.ModIO.CreateDirectory(DirName, true);
                 }
-                ModIO.WriteAllText(FileName, sb.ToString(), true);
+                Modding.ModIO.WriteAllText(FileName, sb.ToString(), true);
             }
             catch (Exception e)
             {

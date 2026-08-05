@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Modding;
 using UnityEngine;
 
 namespace ClippyAssistant
@@ -120,12 +119,12 @@ namespace ClippyAssistant
             List<string> names = new List<string>();
             try
             {
-                if (!ModIO.ExistsDirectory(CharactersDir, false))
+                if (!Modding.ModIO.ExistsDirectory(CharactersDir, false))
                 {
                     return names;
                 }
 
-                string[] dirs = ModIO.GetDirectories(CharactersDir, false);
+                string[] dirs = Modding.ModIO.GetDirectories(CharactersDir, false);
                 for (int i = 0; i < dirs.Length; i++)
                 {
                     string folder = TextConfig.FileName(dirs[i].TrimEnd('/', '\\'));
@@ -133,7 +132,7 @@ namespace ClippyAssistant
                     {
                         continue;
                     }
-                    if (ModIO.ExistsFile(CharactersDir + "/" + folder + "/character.txt", false))
+                    if (Modding.ModIO.ExistsFile(CharactersDir + "/" + folder + "/character.txt", false))
                     {
                         names.Add(folder);
                     }
@@ -154,7 +153,7 @@ namespace ClippyAssistant
             string dir = CharactersDir + "/" + folder;
             string manifestPath = dir + "/character.txt";
 
-            if (!ModIO.ExistsFile(manifestPath, false))
+            if (!Modding.ModIO.ExistsFile(manifestPath, false))
             {
                 Log.Warn("Character pack '" + folder + "' has no character.txt");
                 return null;
@@ -165,7 +164,7 @@ namespace ClippyAssistant
 
             try
             {
-                TextConfig cfg = TextConfig.Parse(ModIO.ReadAllText(manifestPath, false));
+                TextConfig cfg = TextConfig.Parse(Modding.ModIO.ReadAllText(manifestPath, false));
 
                 pack.Name = cfg.GetString("name", folder);
                 pack.Author = cfg.GetString("author", "");
@@ -263,12 +262,12 @@ namespace ClippyAssistant
             string path = dir + "/" + file;
             try
             {
-                if (!ModIO.ExistsFile(path, false))
+                if (!Modding.ModIO.ExistsFile(path, false))
                 {
                     return null;
                 }
 
-                byte[] bytes = ModIO.ReadAllBytes(path, false);
+                byte[] bytes = Modding.ModIO.ReadAllBytes(path, false);
                 Texture2D tex = new Texture2D(2, 2, TextureFormat.ARGB32, false);
                 if (!tex.LoadImage(bytes))
                 {

@@ -1,8 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Modding;
-using Modding.Blocks;
-using Modding.Common;
 using UnityEngine;
 
 namespace ClippyAssistant
@@ -189,14 +186,14 @@ namespace ClippyAssistant
 
             try
             {
-                Events.OnSimulationToggle += HandleSimulationToggle;
-                Events.OnMachineDestroyed += HandleMachineDestroyed;
-                Events.OnBlockPlaced += HandleBlockPlaced;
-                Events.OnMachineLoaded += HandleMachineLoaded;
-                Events.OnMachineSave += HandleMachineSave;
-                Events.OnSceneWithModsLoaded += HandleSceneLoaded;
-                Events.OnPlayerJoin += HandlePlayerJoin;
-                Events.OnPlayerLeave += HandlePlayerLeave;
+                Modding.Events.OnSimulationToggle += HandleSimulationToggle;
+                Modding.Events.OnMachineDestroyed += HandleMachineDestroyed;
+                Modding.Events.OnBlockPlaced += HandleBlockPlaced;
+                Modding.Events.OnMachineLoaded += HandleMachineLoaded;
+                Modding.Events.OnMachineSave += HandleMachineSave;
+                Modding.Events.OnSceneWithModsLoaded += HandleSceneLoaded;
+                Modding.Events.OnPlayerJoin += HandlePlayerJoin;
+                Modding.Events.OnPlayerLeave += HandlePlayerLeave;
                 _eventsHooked = true;
             }
             catch (Exception e)
@@ -214,14 +211,14 @@ namespace ClippyAssistant
 
             try
             {
-                Events.OnSimulationToggle -= HandleSimulationToggle;
-                Events.OnMachineDestroyed -= HandleMachineDestroyed;
-                Events.OnBlockPlaced -= HandleBlockPlaced;
-                Events.OnMachineLoaded -= HandleMachineLoaded;
-                Events.OnMachineSave -= HandleMachineSave;
-                Events.OnSceneWithModsLoaded -= HandleSceneLoaded;
-                Events.OnPlayerJoin -= HandlePlayerJoin;
-                Events.OnPlayerLeave -= HandlePlayerLeave;
+                Modding.Events.OnSimulationToggle -= HandleSimulationToggle;
+                Modding.Events.OnMachineDestroyed -= HandleMachineDestroyed;
+                Modding.Events.OnBlockPlaced -= HandleBlockPlaced;
+                Modding.Events.OnMachineLoaded -= HandleMachineLoaded;
+                Modding.Events.OnMachineSave -= HandleMachineSave;
+                Modding.Events.OnSceneWithModsLoaded -= HandleSceneLoaded;
+                Modding.Events.OnPlayerJoin -= HandlePlayerJoin;
+                Modding.Events.OnPlayerLeave -= HandlePlayerLeave;
             }
             catch (Exception)
             {
@@ -241,7 +238,7 @@ namespace ClippyAssistant
             QueueEventTip("machine.destroyed");
         }
 
-        private void HandleBlockPlaced(Block block)
+        private void HandleBlockPlaced(Modding.Blocks.Block block)
         {
             if (GameContext.Simulating)
             {
@@ -259,13 +256,13 @@ namespace ClippyAssistant
             }
         }
 
-        private void HandleMachineLoaded(PlayerMachineInfo machine)
+        private void HandleMachineLoaded(Modding.Blocks.PlayerMachineInfo machine)
         {
             _blocksPlaced = 0;
             QueueEventTip("machine.loaded");
         }
 
-        private void HandleMachineSave(PlayerMachineInfo machine)
+        private void HandleMachineSave(Modding.Blocks.PlayerMachineInfo machine)
         {
             QueueEventTip("machine.saved");
         }
@@ -276,12 +273,12 @@ namespace ClippyAssistant
             QueueEventTip("level.enter");
         }
 
-        private void HandlePlayerJoin(Player player)
+        private void HandlePlayerJoin(Modding.Common.Player player)
         {
             QueueEventTip("player.join");
         }
 
-        private void HandlePlayerLeave(Player player)
+        private void HandlePlayerLeave(Modding.Common.Player player)
         {
             QueueEventTip("player.leave");
         }
@@ -507,8 +504,8 @@ namespace ClippyAssistant
     /// </summary>
     public static class ModKeyBindings
     {
-        private static ModKey _toggle;
-        private static ModKey _nextTip;
+        private static Modding.ModKey _toggle;
+        private static Modding.ModKey _nextTip;
         private static bool _resolved;
 
         private static void Resolve()
@@ -520,8 +517,8 @@ namespace ClippyAssistant
             _resolved = true;
             try
             {
-                _toggle = ModKeys.GetKey("toggle-assistant");
-                _nextTip = ModKeys.GetKey("assistant-next-tip");
+                _toggle = Modding.ModKeys.GetKey("toggle-assistant");
+                _nextTip = Modding.ModKeys.GetKey("assistant-next-tip");
             }
             catch (Exception e)
             {
