@@ -1,0 +1,57 @@
+<Mod>
+
+	<!-- General information about the mod. -->
+	<Name>Clippy Assistant</Name>
+	<Author>anton</Author>
+	<Version>1.0.0</Version>
+
+	<Description>
+An ever-present office assistant that offers Besiege tips on the main menu, in the
+builder and during simulation. Character art is swappable.
+	</Description>
+
+	<Icon name="clippy-icon" />
+	<WorkshopThumbnail name="clippy-thumb" />
+
+	<!-- Turn this on while developing: it re-compiles the script assembly every
+	     launch instead of using the cached build, and reports XML problems in more
+	     detail. It must be off to upload to the Workshop. -->
+	<Debug>false</Debug>
+
+	<!-- The assistant is local UI only. It never touches the machine, the level or
+	     the network, so it is safe in multiplayer sessions. -->
+	<MultiplayerCompatible>true</MultiplayerCompatible>
+
+	<!-- Required: without this the mod is only loaded once the player enters a
+	     level, and the assistant could not appear on the main menu at all.
+	     The trade-off is that disabling the mod needs a game restart. -->
+	<LoadInTitleScreen />
+
+	<LoadOrder>0</LoadOrder>
+
+	<!-- Custom code. This is a ScriptAssembly: the .cs files in the named folder
+	     are compiled by Besiege itself at load time, so no external C# toolchain is
+	     needed to build or edit the mod. Compiled output is cached in
+	     Besiege_Data/Mods/.CompiledAssemblies and rebuilt when Version changes
+	     (or on every launch while Debug is true). -->
+	<Assemblies>
+		<ScriptAssembly path="ClippyAssistantScripts/" />
+	</Assemblies>
+
+	<!-- Rebindable in Besiege's own controls screen. Ctrl+J and Ctrl+L are both
+	     unused by the base game (Ctrl+K is the console, Ctrl+H is mod reload). -->
+	<Keys>
+		<Key name="toggle-assistant" defaultModifier="LeftControl" defaultTrigger="J" />
+		<Key name="assistant-next-tip" defaultModifier="LeftControl" defaultTrigger="L" />
+	</Keys>
+
+	<!-- Only the mod-list icon and workshop thumbnail go through the mod loader's
+	     resource system. Character art is deliberately NOT declared here: it is read
+	     at runtime from Characters/<name>/ via ModIO, which is what makes a pack
+	     installable by dropping in a folder rather than by editing this file. -->
+	<Resources>
+		<Texture name="clippy-icon" path="icon.png" />
+		<Texture name="clippy-thumb" path="thumb.png" />
+	</Resources>
+
+</Mod>

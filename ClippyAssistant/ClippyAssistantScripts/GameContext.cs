@@ -1,0 +1,117 @@
+using System;
+using Modding;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace ClippyAssistant
+{
+    /// <summary>Where the player currently is. Drives which tip pool is used.</summary>
+    public enum Context
+    {
+        Unknown,
+        MainMenu,
+        LevelSelect,
+        Builder,
+        Simulation
+    }
+
+    /// <summary>
+    /// Works out the current context from the active scene plus the simulation state.
+    ///
+    /// Scene names come from Besiege's build settings, e.g. "TITLE SCREEN",
+    /// "LevelSelect2", "SANDBOX", "MasterSceneMultiplayer" and numbered campaign
+    /// levels. Anything unrecognised is assumed to be a playable level, which is the
+    /// right default for custom levels and future scenes.
+    /// </summary>
+    public static class GameContext
+    {
+        /// <summary>
+        /// Tracked from Events.OnSimulationToggle rather than polled, because
+        /// Modding.Game touches objects that only exist inside a level.
+        /// </summary>
+        public static bool Simulating;
+
+        public static Context Current { get; private set; }
+
+        public static string SceneName { get; private set; }
+
+        /// <summary>Recomputes the context; returns true when it changed.</summary>
+        public static bool Refresh()
+        {
+            string scene = "";
+            try
+            {
+                scene = SceneManager.GetActiveScene().name;
+            }
+            catch (Exception)
+            {
+                // Scene manager can be unavailable very early during startup.
+            }
+
+            Context context = Classify(scene);
+            bool changed = context != Current || scene != SceneName;
+            Current = context;
+            SceneName = scene;
+            return changed;
+        }
+
+        private static Context Classify(string scene)
+        {
+            string name = (scene == null ? "" : scene).ToUpperInvariant();
+
+            if (name.Length == 0 || name.Contains("TITLE") || name.Contains("INITIALISER"))
+            {
+                return Context.MainMenu;
+            }
+            if (name.Contains("LEVELSELECT") || name.Contains("LEVEL SELECT"))
+            {
+                return Context.LevelSelect;
+            }
+            return Simulating ? Context.Simulation : Context.Builder;
+        }
+
+        /// <summary>Tip pool name for a context, matching the Tips/*.txt file names.</summary>
+        public static string PoolFor(Context context)
+        {
+            switch (context)
+            {
+                case Context.MainMenu: return "mainmenu";
+                case Context.LevelSelect: return "levelselect";
+                case Context.Builder: return "builder";
+                case Context.Simulation: return "simulation";
+            }
+            return "builder";
+        }
+
+        public static string Describe(Context context)
+        {
+            switch (context)
+            {
+                case Context.MainMenu: return "main menu";
+                case Context.LevelSelect: return "level select";
+                case Context.Builder: return "building";
+                case Context.Simulation: return "simulating";
+            }
+            return "unknown";
+        }
+
+        /// <summary>
+        /// Whether the mod is set to show itself here at all. Menus, the builder and
+        /// simulation can each be turned off independently.
+        /// </summary>
+        public static bool VisibleIn(Context context, AssistantSettings settings)
+        {
+            switch (context)
+            {
+                case Context.MainMenu:
+                case Context.LevelSelect:
+                    return settings.ShowInMenus;
+                case Context.Builder:
+                    return settings.ShowInBuilder;
+                case Context.Simulation:
+                    return settings.ShowInSimulation;
+            }
+            return false;
+        }
+    }
+}

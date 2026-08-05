@@ -1,0 +1,12 @@
+# Tips shown on the level select maps.
+
+@mood = think
+
+greet | It looks like you're choosing a target.\nWould you like help with that?
+Each island introduces new blocks. Later islands assume you learned the earlier ones.
+A level's objective is shown before you enter. Some want destruction, some want delivery.
+Custom levels made in the level editor show up alongside the campaign ones.
+talk | Stuck on a level? Try the Sandbox. Prototype the mechanism there, then bring it back.
+Your machine is saved per level, so you can leave a half-finished contraption and come back.
+idea | Levels with brick walls need a BOMB. Nothing else in the game gets through brick.
+Multiplayer uses the same levels, with everyone's machines in one world at once.

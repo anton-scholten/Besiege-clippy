@@ -1,0 +1,26 @@
+# Tips shown on the title screen and while the mod is loaded outside a level.
+#
+# Format:
+#   [pool]        starts a new pool (this file defaults to the pool "mainmenu")
+#   mood | text   optional mood prefix: idle talk greet idea alert celebrate sad think leave
+#   \n            writes a line break inside a tip
+#
+# See ../../docs/ for the full write-up.
+
+@mood = idea
+
+greet | It looks like you're about to besiege something.\nWould you like help with that?
+Press Ctrl+J at any time to send me away. Press it again if you miss me.
+Right-click me to open my options: size, position, how often I speak, and which character I am.
+Ctrl+L asks me for a tip immediately, wherever you are.
+You can drag me anywhere on the screen. I will stay there between sessions.
+think | Campaign levels are grouped by island. Each one unlocks a few new blocks.
+The Sandbox has no objectives and no block limit. It is the best place to learn a new block.
+talk | Multiplayer runs the same levels as the campaign. Bring a friend and two catapults.
+Mods live in Besiege_Data/Mods. Anything you subscribe to on the Workshop lands there too.
+Ctrl+K opens the in-game console. Type "show_logs true" in it to see what mods are up to.
+F12 takes a screenshot. Your siege engine's finest hour deserves documentation.
+think | Besiege has a level editor. If the campaign runs out, you can build your own castles to knock down.
+Options has a "Advanced Building" setting. Turning it on unlocks free placement, scaling and mirroring.
+talk | The game autosaves your machine per level. Loading a level brings back what you left there.
+celebrate | Every problem in this game is solvable with more wheels. This is rarely true, but it is fun.

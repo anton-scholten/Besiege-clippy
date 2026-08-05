@@ -1,0 +1,544 @@
+using System;
+using System.Collections.Generic;
+using Modding;
+using Modding.Blocks;
+using Modding.Common;
+using UnityEngine;
+
+namespace ClippyAssistant
+{
+    /// <summary>
+    /// The assistant itself: decides what to say and when, drives the animation
+    /// state machine, and forwards user interaction to the view.
+    ///
+    /// Lives on a DontDestroyOnLoad object created by <see cref="ClippyMod"/>, so it
+    /// survives every scene change from the title screen through to simulation.
+    /// </summary>
+    public class Assistant : MonoBehaviour
+    {
+        public static Assistant Instance { get; private set; }
+
+        /// <summary>Above Besiege's own canvases, so the assistant is never covered.</summary>
+        private const int CanvasSortingOrder = 30000;
+
+        private const float GreetDelay = 2.5f;
+        private const float EventTipDelay = 1.2f;
+        private const float EventCooldown = 30f;
+        private const float MinGapBetweenTips = 6f;
+
+        private AssistantSettings _settings;
+        private CharacterPack _pack;
+        private TipLibrary _tips;
+        private AssistantView _view;
+        private GameObject _fallbackEventSystem;
+
+        // Animation state.
+        private Mood _mood = Mood.Idle;
+        private float _moodTime;
+        private bool _moodIsOneShot;
+
+        // Tip scheduling. All times are unscaled: the game pauses time, we should not.
+        private float _bubbleHideAt;
+        private float _nextAutoTipAt;
+        private float _lastTipAt = -999f;
+        private bool _hasGreeted;
+
+        private string _queuedPool;
+        private float _queuedAt;
+
+        private readonly Dictionary<string, float> _eventCooldown =
+            new Dictionary<string, float>();
+
+        private int _blocksPlaced;
+        private bool _eventsHooked;
+
+        private static float Now
+        {
+            get { return Time.unscaledTime; }
+        }
+
+        // -- lifecycle ---------------------------------------------------------------
+
+        private void Awake()
+        {
+            Instance = this;
+
+            _settings = AssistantSettings.Load();
+            _tips = TipLibrary.Load();
+
+            UIBuilder.CreateCanvas(gameObject, CanvasSortingOrder);
+            _view = new AssistantView(gameObject, _settings);
+            HookViewCallbacks();
+
+            LoadCharacter(_settings.Character);
+            HookGameEvents();
+
+            GameContext.Refresh();
+            _nextAutoTipAt = Now + GreetDelay;
+
+            Log.Info("Assistant ready (" + GameContext.Describe(GameContext.Current) + ")");
+        }
+
+        private void OnDestroy()
+        {
+            UnhookGameEvents();
+            if (_view != null)
+            {
+                _view.Destroy();
+            }
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        private void HookViewCallbacks()
+        {
+            _view.CharacterClicked = delegate { NextTip(); };
+            _view.CharacterRightClicked = delegate { _view.TogglePanel(); };
+            _view.CharacterDraggedTo = delegate(Vector2 anchor)
+            {
+                _settings.AnchorX = Mathf.Clamp(anchor.x, 0.05f, 0.95f);
+                _settings.AnchorY = Mathf.Clamp(anchor.y, 0.08f, 0.92f);
+                _view.ApplyAnchor();
+            };
+            _view.DragFinished = delegate { _settings.MarkDirty(); };
+
+            _view.NextTipClicked = delegate { NextTip(); };
+            _view.DismissClicked = delegate { DismissBubble(); };
+            _view.OptionsClicked = delegate { _view.TogglePanel(); };
+
+            _view.CharacterChosen = delegate(string folder)
+            {
+                _settings.Character = folder;
+                _settings.MarkDirty();
+                LoadCharacter(folder);
+            };
+            _view.ReloadClicked = delegate { Reload(); };
+            _view.ResetPositionClicked = delegate
+            {
+                _settings.AnchorX = 0.9f;
+                _settings.AnchorY = 0.78f;
+                _settings.MarkDirty();
+                _view.ApplyAnchor();
+            };
+            _view.HideClicked = delegate
+            {
+                _settings.Enabled = false;
+                _settings.MarkDirty();
+                _view.SetPanelVisible(false);
+                Log.Console("Assistant turned off. Press Ctrl+J to bring it back.");
+            };
+        }
+
+        // -- character / content loading ---------------------------------------------
+
+        private void LoadCharacter(string folder)
+        {
+            CharacterPack pack = CharacterPack.Load(folder);
+
+            // Fall back to any installed pack rather than showing nothing at all.
+            if (pack == null)
+            {
+                List<string> installed = CharacterPack.ListInstalled();
+                for (int i = 0; i < installed.Count && pack == null; i++)
+                {
+                    if (installed[i] != folder)
+                    {
+                        pack = CharacterPack.Load(installed[i]);
+                        if (pack != null)
+                        {
+                            Log.Warn("Character '" + folder + "' unavailable; using '" +
+                                     installed[i] + "' instead.");
+                            _settings.Character = installed[i];
+                            _settings.MarkDirty();
+                        }
+                    }
+                }
+            }
+
+            _pack = pack;
+            if (_pack == null)
+            {
+                Log.Error("No usable character pack found in " + CharacterPack.CharactersDir + "/");
+                return;
+            }
+
+            _view.Build(_pack);
+            _view.SetInstalledCharacters(CharacterPack.ListInstalled());
+            SetMood(Mood.Idle, false);
+        }
+
+        /// <summary>Re-reads tips and the current character pack from disk.</summary>
+        public void Reload()
+        {
+            _tips = TipLibrary.Load();
+            LoadCharacter(_settings.Character);
+            _view.SetPanelVisible(false);
+            Log.Console("Reloaded character pack and tips.");
+        }
+
+        // -- game events -------------------------------------------------------------
+
+        private void HookGameEvents()
+        {
+            if (_eventsHooked)
+            {
+                return;
+            }
+
+            try
+            {
+                Events.OnSimulationToggle += HandleSimulationToggle;
+                Events.OnMachineDestroyed += HandleMachineDestroyed;
+                Events.OnBlockPlaced += HandleBlockPlaced;
+                Events.OnMachineLoaded += HandleMachineLoaded;
+                Events.OnMachineSave += HandleMachineSave;
+                Events.OnSceneWithModsLoaded += HandleSceneLoaded;
+                Events.OnPlayerJoin += HandlePlayerJoin;
+                Events.OnPlayerLeave += HandlePlayerLeave;
+                _eventsHooked = true;
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not subscribe to all game events: " + e.Message);
+            }
+        }
+
+        private void UnhookGameEvents()
+        {
+            if (!_eventsHooked)
+            {
+                return;
+            }
+
+            try
+            {
+                Events.OnSimulationToggle -= HandleSimulationToggle;
+                Events.OnMachineDestroyed -= HandleMachineDestroyed;
+                Events.OnBlockPlaced -= HandleBlockPlaced;
+                Events.OnMachineLoaded -= HandleMachineLoaded;
+                Events.OnMachineSave -= HandleMachineSave;
+                Events.OnSceneWithModsLoaded -= HandleSceneLoaded;
+                Events.OnPlayerJoin -= HandlePlayerJoin;
+                Events.OnPlayerLeave -= HandlePlayerLeave;
+            }
+            catch (Exception)
+            {
+                // Nothing useful to do if the game is already tearing down.
+            }
+            _eventsHooked = false;
+        }
+
+        private void HandleSimulationToggle(bool simulating)
+        {
+            GameContext.Simulating = simulating;
+            QueueEventTip(simulating ? "simulation.start" : "simulation.stop");
+        }
+
+        private void HandleMachineDestroyed()
+        {
+            QueueEventTip("machine.destroyed");
+        }
+
+        private void HandleBlockPlaced(Block block)
+        {
+            if (GameContext.Simulating)
+            {
+                return;
+            }
+
+            _blocksPlaced++;
+            if (_blocksPlaced == 1)
+            {
+                QueueEventTip("block.first");
+            }
+            else if (_blocksPlaced % 75 == 0)
+            {
+                QueueEventTip("block.milestone");
+            }
+        }
+
+        private void HandleMachineLoaded(PlayerMachineInfo machine)
+        {
+            _blocksPlaced = 0;
+            QueueEventTip("machine.loaded");
+        }
+
+        private void HandleMachineSave(PlayerMachineInfo machine)
+        {
+            QueueEventTip("machine.saved");
+        }
+
+        private void HandleSceneLoaded()
+        {
+            _blocksPlaced = 0;
+            QueueEventTip("level.enter");
+        }
+
+        private void HandlePlayerJoin(Player player)
+        {
+            QueueEventTip("player.join");
+        }
+
+        private void HandlePlayerLeave(Player player)
+        {
+            QueueEventTip("player.leave");
+        }
+
+        // -- tip flow ----------------------------------------------------------------
+
+        /// <summary>
+        /// Schedules an event-driven tip. Delayed slightly so it lands after the
+        /// thing it is commenting on, and rate limited so repeated events (a machine
+        /// exploding over and over) do not turn into nagging.
+        /// </summary>
+        private void QueueEventTip(string pool)
+        {
+            if (pool == null || !_tips.HasPool(pool))
+            {
+                return;
+            }
+
+            float until;
+            if (_eventCooldown.TryGetValue(pool, out until) && Now < until)
+            {
+                return;
+            }
+            _eventCooldown[pool] = Now + EventCooldown;
+
+            _queuedPool = pool;
+            _queuedAt = Now + EventTipDelay;
+        }
+
+        /// <summary>Shows the next tip for wherever the player currently is.</summary>
+        public void NextTip()
+        {
+            ShowFromPool(GameContext.PoolFor(GameContext.Current));
+        }
+
+        private void ShowFromPool(string pool)
+        {
+            Tip tip = _tips.Next(pool);
+            if (tip == null && pool != GameContext.PoolFor(GameContext.Current))
+            {
+                tip = _tips.Next(GameContext.PoolFor(GameContext.Current));
+            }
+            if (tip != null)
+            {
+                Show(tip);
+            }
+        }
+
+        public void Show(Tip tip)
+        {
+            if (tip == null || _pack == null)
+            {
+                return;
+            }
+
+            _view.ShowText(tip.Text);
+            _bubbleHideAt = Now + DisplayDuration(tip.Text);
+            _lastTipAt = Now;
+            _nextAutoTipAt = Now + _settings.TipInterval;
+
+            // The very first thing the assistant says gets the full entrance.
+            SetMood(_hasGreeted ? tip.Mood : Mood.Greet, true);
+            _hasGreeted = true;
+        }
+
+        public void DismissBubble()
+        {
+            _view.SetBubbleVisible(false);
+            _nextAutoTipAt = Now + _settings.TipInterval;
+            if (!_moodIsOneShot)
+            {
+                SetMood(Mood.Idle, false);
+            }
+        }
+
+        private static float DisplayDuration(string text)
+        {
+            return Mathf.Clamp(4.5f + text.Length * 0.05f, 7f, 22f);
+        }
+
+        // -- animation ---------------------------------------------------------------
+
+        private void SetMood(Mood mood, bool oneShot)
+        {
+            _mood = mood;
+            _moodTime = 0f;
+            _moodIsOneShot = oneShot;
+        }
+
+        private Mood BaseMood
+        {
+            get { return _view.BubbleVisible ? Mood.Talk : Mood.Idle; }
+        }
+
+        private void UpdateAnimation()
+        {
+            SpriteAnimation anim = _pack.Get(_mood);
+            if (anim == null)
+            {
+                return;
+            }
+
+            _moodTime += Time.unscaledDeltaTime;
+            int frame = (int)(_moodTime * anim.Fps);
+
+            if (frame >= anim.Frames)
+            {
+                if (anim.Loop && !_moodIsOneShot)
+                {
+                    frame = frame % anim.Frames;
+                }
+                else
+                {
+                    Mood next = BaseMood;
+                    if (next != _mood)
+                    {
+                        SetMood(next, false);
+                        anim = _pack.Get(_mood);
+                        frame = 0;
+                    }
+                    else
+                    {
+                        // Already in the resting mood: hold on its last frame.
+                        _moodIsOneShot = false;
+                        frame = anim.Loop ? frame % anim.Frames : anim.Frames - 1;
+                    }
+                }
+            }
+
+            _view.SetFrame(anim, frame);
+        }
+
+        // -- per-frame ---------------------------------------------------------------
+
+        private void Update()
+        {
+            if (_view == null)
+            {
+                return;
+            }
+
+            _fallbackEventSystem = UIBuilder.EnsureEventSystem(_fallbackEventSystem);
+
+            if (GameContext.Refresh())
+            {
+                OnContextChanged();
+            }
+
+            HandleHotkeys();
+
+            bool visible = _settings.Enabled && _pack != null &&
+                           GameContext.VisibleIn(GameContext.Current, _settings);
+            _view.SetVisible(visible);
+
+            if (visible)
+            {
+                UpdateAnimation();
+                UpdateTipSchedule();
+            }
+
+            _settings.SaveIfDirty();
+        }
+
+        private void OnContextChanged()
+        {
+            _view.SetBubbleVisible(false);
+            _view.SetPanelVisible(false);
+            SetMood(Mood.Idle, false);
+
+            // Settle before saying anything about the new place.
+            _nextAutoTipAt = Now + GreetDelay + 3f;
+            _queuedPool = null;
+        }
+
+        private void UpdateTipSchedule()
+        {
+            // An event tip that has waited out its delay wins over the idle timer.
+            if (_queuedPool != null && Now >= _queuedAt)
+            {
+                string pool = _queuedPool;
+                _queuedPool = null;
+                if (Now - _lastTipAt >= MinGapBetweenTips || !_view.BubbleVisible)
+                {
+                    ShowFromPool(pool);
+                    return;
+                }
+            }
+
+            if (_view.BubbleVisible)
+            {
+                if (Now >= _bubbleHideAt)
+                {
+                    DismissBubble();
+                }
+                return;
+            }
+
+            if (_settings.AutoTips && Now >= _nextAutoTipAt)
+            {
+                NextTip();
+            }
+        }
+
+        private void HandleHotkeys()
+        {
+            if (ModKeyBindings.TogglePressed())
+            {
+                _settings.Enabled = !_settings.Enabled;
+                _settings.MarkDirty();
+                Log.Console("Assistant " + (_settings.Enabled ? "enabled." : "disabled."));
+            }
+
+            if (_settings.Enabled && ModKeyBindings.NextTipPressed())
+            {
+                NextTip();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Wrapper around the mod loader's rebindable keys. Keys are declared in Mod.xml
+    /// and can be remapped by the player in Besiege's own controls screen.
+    /// </summary>
+    public static class ModKeyBindings
+    {
+        private static ModKey _toggle;
+        private static ModKey _nextTip;
+        private static bool _resolved;
+
+        private static void Resolve()
+        {
+            if (_resolved)
+            {
+                return;
+            }
+            _resolved = true;
+            try
+            {
+                _toggle = ModKeys.GetKey("toggle-assistant");
+                _nextTip = ModKeys.GetKey("assistant-next-tip");
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Key bindings unavailable: " + e.Message);
+            }
+        }
+
+        public static bool TogglePressed()
+        {
+            Resolve();
+            return _toggle != null && _toggle.IsPressed;
+        }
+
+        public static bool NextTipPressed()
+        {
+            Resolve();
+            return _nextTip != null && _nextTip.IsPressed;
+        }
+    }
+}

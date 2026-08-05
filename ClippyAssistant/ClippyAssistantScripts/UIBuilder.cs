@@ -1,0 +1,275 @@
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace ClippyAssistant
+{
+    /// <summary>
+    /// Small helpers for assembling the assistant's uGUI hierarchy in code.
+    ///
+    /// The overlay is uGUI rather than OnGUI on purpose: Besiege's own HUD and
+    /// menus are Screen Space - Overlay canvases, which Unity draws on top of all
+    /// IMGUI output. A canvas with a high sortingOrder is the only way to stay
+    /// visible above the game's UI, and it has a useful side effect -- because our
+    /// graphics are raycast targets on a canvas with a GraphicRaycaster, the game's
+    /// existing "is the pointer over UI" checks see them and stop treating a click
+    /// on the assistant as a click in the world.
+    /// </summary>
+    public static class UIBuilder
+    {
+        public static readonly Vector2 ReferenceResolution = new Vector2(1920f, 1080f);
+
+        private static Font _font;
+
+        public static Font DefaultFont
+        {
+            get
+            {
+                if (_font == null)
+                {
+                    try
+                    {
+                        _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+                    }
+                    catch (Exception)
+                    {
+                        _font = null;
+                    }
+                    if (_font == null)
+                    {
+                        _font = Font.CreateDynamicFontFromOSFont("Arial", 16);
+                    }
+                }
+                return _font;
+            }
+        }
+
+        public static Canvas CreateCanvas(GameObject host, int sortingOrder)
+        {
+            Canvas canvas = host.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = sortingOrder;
+            canvas.pixelPerfect = false;
+
+            CanvasScaler scaler = host.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = ReferenceResolution;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
+
+            host.AddComponent<GraphicRaycaster>();
+            return canvas;
+        }
+
+        public static RectTransform CreateRect(string name, Transform parent)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform));
+            RectTransform rect = go.GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.localScale = Vector3.one;
+            return rect;
+        }
+
+        public static RawImage CreateRawImage(string name, Transform parent)
+        {
+            RectTransform rect = CreateRect(name, parent);
+            RawImage image = rect.gameObject.AddComponent<RawImage>();
+            image.raycastTarget = true;
+            return image;
+        }
+
+        public static Image CreateImage(string name, Transform parent, Sprite sprite)
+        {
+            RectTransform rect = CreateRect(name, parent);
+            Image image = rect.gameObject.AddComponent<Image>();
+            image.sprite = sprite;
+            image.type = sprite != null && sprite.border.sqrMagnitude > 0f
+                ? Image.Type.Sliced
+                : Image.Type.Simple;
+            image.raycastTarget = true;
+            return image;
+        }
+
+        public static Text CreateText(string name, Transform parent, int fontSize, Color colour,
+                                      TextAnchor alignment)
+        {
+            RectTransform rect = CreateRect(name, parent);
+            Text text = rect.gameObject.AddComponent<Text>();
+            text.font = DefaultFont;
+            text.fontSize = fontSize;
+            text.color = colour;
+            text.alignment = alignment;
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.supportRichText = true;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        /// <summary>A text button skinned with the character pack's button textures.</summary>
+        public static Button CreateButton(string name, Transform parent, string label,
+                                          Sprite normal, Sprite hover, int fontSize,
+                                          Color textColour, Action onClick)
+        {
+            Image background = CreateImage(name, parent, normal);
+            Button button = background.gameObject.AddComponent<Button>();
+            button.targetGraphic = background;
+
+            if (hover != null)
+            {
+                button.transition = Selectable.Transition.SpriteSwap;
+                SpriteState state = new SpriteState();
+                state.highlightedSprite = hover;
+                state.pressedSprite = hover;
+                button.spriteState = state;
+            }
+            else
+            {
+                button.transition = Selectable.Transition.ColorTint;
+            }
+
+            Text text = CreateText(name + "Label", background.transform, fontSize, textColour,
+                                   TextAnchor.MiddleCenter);
+            Stretch(text.rectTransform, 6f, 2f);
+            text.text = label;
+
+            if (onClick != null)
+            {
+                Action captured = onClick;
+                button.onClick.AddListener(delegate { captured(); });
+            }
+            return button;
+        }
+
+        /// <summary>Makes a child fill its parent, inset by the given padding.</summary>
+        public static void Stretch(RectTransform rect, float horizontalPadding, float verticalPadding)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.offsetMin = new Vector2(horizontalPadding, verticalPadding);
+            rect.offsetMax = new Vector2(-horizontalPadding, -verticalPadding);
+        }
+
+        public static void SetSize(RectTransform rect, float width, float height)
+        {
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        /// <summary>
+        /// Builds a 9-sliced sprite from a texture. Border is in texture pixels and
+        /// is what lets the bubble stretch without distorting its rounded corners.
+        /// </summary>
+        public static Sprite CreateSlicedSprite(Texture2D texture, int border)
+        {
+            if (texture == null)
+            {
+                return null;
+            }
+
+            float b = Mathf.Clamp(border, 0, Mathf.Min(texture.width, texture.height) / 2 - 1);
+            try
+            {
+                return Sprite.Create(texture,
+                    new Rect(0f, 0f, texture.width, texture.height),
+                    new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
+                    new Vector4(b, b, b, b));
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not build sliced sprite: " + e.Message);
+                return null;
+            }
+        }
+
+        public static Sprite CreateSprite(Texture2D texture)
+        {
+            if (texture == null)
+            {
+                return null;
+            }
+            return Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
+                                 new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        /// <summary>
+        /// Makes sure some EventSystem exists so our buttons receive clicks. Besiege
+        /// normally provides one; this only fills a gap if it does not.
+        /// </summary>
+        public static GameObject EnsureEventSystem(GameObject existing)
+        {
+            if (EventSystem.current != null)
+            {
+                // The game has one -- drop ours so there is only a single system.
+                if (existing != null && EventSystem.current.gameObject != existing)
+                {
+                    UnityEngine.Object.Destroy(existing);
+                    return null;
+                }
+                return existing;
+            }
+
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            GameObject go = new GameObject("ClippyAssistantEventSystem");
+            go.AddComponent<EventSystem>();
+            go.AddComponent<StandaloneInputModule>();
+            UnityEngine.Object.DontDestroyOnLoad(go);
+            Log.Info("No EventSystem found; created a fallback one.");
+            return go;
+        }
+    }
+
+    /// <summary>
+    /// Routes uGUI pointer events back to the controller as plain callbacks, so the
+    /// controller does not have to implement the event interfaces itself.
+    /// </summary>
+    public class PointerRelay : MonoBehaviour,
+        IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
+    {
+        public Action<PointerEventData> Clicked;
+        public Action<PointerEventData> DragBegin;
+        public Action<PointerEventData> Dragged;
+        public Action<PointerEventData> DragEnd;
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (Clicked != null)
+            {
+                Clicked(eventData);
+            }
+        }
+
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            if (DragBegin != null)
+            {
+                DragBegin(eventData);
+            }
+        }
+
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (Dragged != null)
+            {
+                Dragged(eventData);
+            }
+        }
+
+        public void OnEndDrag(PointerEventData eventData)
+        {
+            if (DragEnd != null)
+            {
+                DragEnd(eventData);
+            }
+        }
+    }
+}

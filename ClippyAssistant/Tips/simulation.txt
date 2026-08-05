@@ -1,0 +1,28 @@
+# Tips shown while the simulation is running.
+# These lean on default block keybindings, which each block's settings panel can
+# override per block.
+
+@mood = talk
+
+greet | It looks like you're launching something.\nWould you like help with that?
+Space stops the simulation and puts every block back where it started.
+Up and down arrows drive POWERED WHEELS and COGS. Left and right steer.
+C fires CANNONS, CROSSBOWS and BOLTERS by default.
+V releases DECOUPLERS, HARPOONS and PARACHUTES.
+Y runs FLAME THROWERS, BOOSTERS, WATER CANNONS, VACUUMS and DRILLS.
+H extends PISTONS. L releases SPRINGS. N and M wind and unwind ROPES.
+X closes the GRABBER's jaw. K throws GRENADES. T fires ROCKETS.
+O toggles FLYING BLOCKS, U and J inflate and deflate BALLOONS.
+P activates PIN BLOCKS mid-flight, freezing whatever they are attached to.
+F switches to a CAMERA BLOCK's view if your machine carries one.
+think | If a block does nothing when you press its key, check its settings panel. Every key is per-block.
+alert | Blocks break under load. If an arm snaps at the same joint every run, brace that joint.
+Water slows everything and floats wood. Metal sinks, so build boats out of the light stuff.
+think | Cannons recoil. A cannon bolted to a light machine mostly launches the machine.
+The camera keeps orbiting during the simulation. WASD moves it, right-drag rotates it.
+Watch where your machine fails, not where it lands. The first thing to break is the thing to fix.
+Fire spreads between wooden blocks, including yours. Keep torches away from your own frame.
+think | Momentum is stored work. A short run-up beats a bigger engine surprisingly often.
+Tab hides the interface if you want a clean view of the carnage.
+F12 grabs a screenshot without stopping the run.
+alert | Falling from a great height destroys blocks. Parachutes and springs both count as landing gear.

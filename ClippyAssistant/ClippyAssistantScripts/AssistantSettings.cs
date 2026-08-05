@@ -1,0 +1,145 @@
+using System;
+using System.Text;
+using Modding;
+using UnityEngine;
+
+namespace ClippyAssistant
+{
+    /// <summary>
+    /// User settings, persisted as plain text in the mod's data directory
+    /// (Besiege_Data/Mods/Data/ClippyAssistant/settings.txt).
+    ///
+    /// This uses ModIO with data:true rather than the mod folder itself, because a
+    /// Workshop-installed mod folder is not somewhere we should be writing to.
+    /// </summary>
+    public class AssistantSettings
+    {
+        // Kept in a subdirectory so that creating it also creates the mod's data
+        // root, which does not necessarily exist before a mod first writes to it.
+        private const string DirName = "config";
+        private const string FileName = DirName + "/settings.txt";
+
+        public bool Enabled = true;
+        public string Character = "clippy";
+
+        public bool ShowInMenus = true;
+        public bool ShowInBuilder = true;
+        public bool ShowInSimulation = true;
+
+        /// <summary>Automatic idle tips, as opposed to event-triggered ones.</summary>
+        public bool AutoTips = true;
+
+        /// <summary>Seconds between idle tips.</summary>
+        public float TipInterval = 75f;
+
+        /// <summary>Overall size multiplier for the character and its bubble.</summary>
+        public float Scale = 1f;
+
+        /// <summary>Character anchor as a fraction of the screen, so it survives resolution changes.</summary>
+        public float AnchorX = 0.9f;
+        public float AnchorY = 0.78f;
+
+        private bool _dirty;
+
+        public void MarkDirty()
+        {
+            _dirty = true;
+        }
+
+        public static AssistantSettings Load()
+        {
+            AssistantSettings s = new AssistantSettings();
+            try
+            {
+                if (ModIO.ExistsFile(FileName, true))
+                {
+                    TextConfig cfg = TextConfig.Parse(ModIO.ReadAllText(FileName, true));
+                    s.Enabled = cfg.GetBool("enabled", s.Enabled);
+                    s.Character = cfg.GetString("character", s.Character);
+                    s.ShowInMenus = cfg.GetBool("show_in_menus", s.ShowInMenus);
+                    s.ShowInBuilder = cfg.GetBool("show_in_builder", s.ShowInBuilder);
+                    s.ShowInSimulation = cfg.GetBool("show_in_simulation", s.ShowInSimulation);
+                    s.AutoTips = cfg.GetBool("auto_tips", s.AutoTips);
+                    s.TipInterval = cfg.GetFloat("tip_interval", s.TipInterval);
+                    s.Scale = cfg.GetFloat("scale", s.Scale);
+                    s.AnchorX = cfg.GetFloat("anchor_x", s.AnchorX);
+                    s.AnchorY = cfg.GetFloat("anchor_y", s.AnchorY);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not read settings, using defaults: " + e.Message);
+            }
+
+            s.Clamp();
+            return s;
+        }
+
+        /// <summary>Writes settings if anything changed. Cheap enough to call every frame.</summary>
+        public void SaveIfDirty()
+        {
+            if (!_dirty)
+            {
+                return;
+            }
+            _dirty = false;
+            Save();
+        }
+
+        public void Save()
+        {
+            Clamp();
+            try
+            {
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("# ClippyAssistant settings. Edited in-game via the assistant's");
+                sb.AppendLine("# options panel (right-click the character), but safe to edit by hand.");
+                sb.AppendLine();
+                sb.AppendLine("enabled = " + Bool(Enabled));
+                sb.AppendLine("character = " + Character);
+                sb.AppendLine();
+                sb.AppendLine("show_in_menus = " + Bool(ShowInMenus));
+                sb.AppendLine("show_in_builder = " + Bool(ShowInBuilder));
+                sb.AppendLine("show_in_simulation = " + Bool(ShowInSimulation));
+                sb.AppendLine();
+                sb.AppendLine("auto_tips = " + Bool(AutoTips));
+                sb.AppendLine("tip_interval = " + Num(TipInterval));
+                sb.AppendLine("scale = " + Num(Scale));
+                sb.AppendLine("anchor_x = " + Num(AnchorX));
+                sb.AppendLine("anchor_y = " + Num(AnchorY));
+
+                if (!ModIO.ExistsDirectory(DirName, true))
+                {
+                    ModIO.CreateDirectory(DirName, true);
+                }
+                ModIO.WriteAllText(FileName, sb.ToString(), true);
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not save settings: " + e.Message);
+            }
+        }
+
+        private void Clamp()
+        {
+            if (Character == null || Character.Trim().Length == 0)
+            {
+                Character = "clippy";
+            }
+            TipInterval = Mathf.Clamp(TipInterval, 15f, 600f);
+            Scale = Mathf.Clamp(Scale, 0.5f, 2.5f);
+            AnchorX = Mathf.Clamp01(AnchorX);
+            AnchorY = Mathf.Clamp01(AnchorY);
+        }
+
+        private static string Bool(bool value)
+        {
+            return value ? "true" : "false";
+        }
+
+        private static string Num(float value)
+        {
+            return value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+}

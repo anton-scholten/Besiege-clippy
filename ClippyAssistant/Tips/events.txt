@@ -1,0 +1,73 @@
+# Tips triggered by things that happen in game, rather than by the idle timer.
+#
+# Each [section] name is an event key the mod raises. A pool with several lines is
+# drawn from at random, without repeats until the pool is exhausted. Delete a
+# section to silence that event entirely.
+#
+# Event keys, and the mod loader event behind each one:
+#   level.enter        Events.OnSceneWithModsLoaded
+#   simulation.start   Events.OnSimulationToggle(true)
+#   simulation.stop    Events.OnSimulationToggle(false)
+#   machine.destroyed  Events.OnMachineDestroyed
+#   machine.loaded     Events.OnMachineLoaded
+#   machine.saved      Events.OnMachineSave
+#   block.first        first block placed since entering the level
+#   block.milestone    every 75 blocks placed
+#   player.join        Events.OnPlayerJoin      (multiplayer)
+#   player.leave       Events.OnPlayerLeave     (multiplayer)
+#
+# Each key is rate limited to once every 30 seconds, so nothing here can nag.
+
+[level.enter]
+@mood = greet
+It looks like you're starting a new level.\nWould you like help with that?
+A new level. Read the objective first, then decide what the machine has to do.
+Fresh ground. Check what blocks this level gives you before designing around one you do not have.
+
+[simulation.start]
+@mood = idea
+It looks like you're launching a machine.\nWould you like help with that?
+Watch the first thing that breaks. That is your next fix.
+Press Space again to stop and reset everything.
+
+[simulation.stop]
+@mood = think
+Back to the workshop. What broke first?
+Change one thing at a time, or you will not know which change helped.
+Stopping the simulation puts every block back exactly where it started.
+
+[machine.destroyed]
+@mood = sad
+It looks like your machine has been destroyed.\nWould you like help with that?
+Well. That was structural.
+Every great siege engine was preceded by a pile of splinters.
+alert | If it broke at a joint, brace the joint. If it broke everywhere, brace everything.
+
+[machine.loaded]
+@mood = talk
+Machine loaded. Ctrl+Z still works if you change your mind about something.
+Loaded. Ctrl+F finds any block in the palette by name.
+
+[machine.saved]
+@mood = celebrate
+Saved. Your creation will outlive the castle.
+Saved. The game keeps one machine per level, so save under a new level with care.
+
+[block.first]
+@mood = idea
+It looks like you're building a machine.\nWould you like help with that?
+Good start. Hold R to rotate a block before placing it, F to flip it.
+
+[block.milestone]
+@mood = alert
+That is a lot of blocks. Block count costs frames, and frames cost races.
+Still going. Ctrl+D duplicates a selection if Advanced Building is on.
+think | Big machines flex. Braces are lighter than more structure.
+
+[player.join]
+@mood = celebrate
+Someone joined. Two machines are exactly twice as unpredictable as one.
+
+[player.leave]
+@mood = talk
+They left. More castle for you.

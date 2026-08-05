@@ -1,0 +1,41 @@
+# Character pack manifest -- see ../README.md for the full format.
+# Lines starting with '#' are comments. Keys are case-insensitive.
+
+name = Clip
+author = Procedurally generated (tools/generate_character_art.py)
+description = A helpful bent-wire office assistant.
+
+# Size of one animation cell inside the sheets, in pixels.
+cell_width = 128
+cell_height = 128
+# On-screen size of the character, in pixels, at UI scale 1.
+draw_width = 112
+draw_height = 112
+
+# Speech bubble / button skin. 'border' is the 9-slice inset in pixels.
+bubble = bubble.png
+bubble_border = 22
+tail = tail.png
+button = button.png
+button_hover = button_hover.png
+button_border = 10
+panel = panel.png
+panel_border = 10
+preview = preview.png
+
+# Text colours used inside the bubble (r,g,b or r,g,b,a; 0-255).
+text_colour = 34, 38, 46
+dim_text_colour = 108, 114, 126
+
+# anim <state> = <file>, frames=<n>, cols=<n>, fps=<n>, loop=<true|false>
+# Recognised states: idle, talk, greet, idea, alert, celebrate, sad,
+# think, leave. Anything missing falls back to idle.
+anim idle = idle.png, frames=24, cols=6, fps=12, loop=true
+anim talk = talk.png, frames=12, cols=6, fps=14, loop=true
+anim greet = greet.png, frames=18, cols=6, fps=16, loop=false
+anim idea = idea.png, frames=18, cols=6, fps=14, loop=false
+anim alert = alert.png, frames=16, cols=6, fps=18, loop=false
+anim celebrate = celebrate.png, frames=20, cols=6, fps=16, loop=false
+anim sad = sad.png, frames=16, cols=6, fps=10, loop=false
+anim think = think.png, frames=24, cols=6, fps=10, loop=true
+anim leave = leave.png, frames=12, cols=6, fps=18, loop=false
