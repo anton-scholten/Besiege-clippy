@@ -4,8 +4,11 @@ namespace ClippyAssistant
 {
     /// <summary>
     /// Mod entry point. The loader calls OnLoad once, on the main thread, when the
-    /// mod is loaded -- at game start, because Mod.xml declares LoadInTitleScreen so
-    /// the assistant can also help on the main menu.
+    /// mod is loaded -- which is when the player first enters a level or joins a
+    /// multiplayer session, since Mod.xml does not use LoadInTitleScreen.
+    ///
+    /// The assistant object is kept alive across scene loads from then on, so it is
+    /// also present if the player returns to the main menu.
     /// </summary>
     public class ClippyMod : Modding.ModEntryPoint
     {

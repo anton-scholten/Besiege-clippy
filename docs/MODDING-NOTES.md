@@ -95,10 +95,20 @@ MasterSceneMultiplayer
 
 ## `LoadInTitleScreen`
 
-Without it, mods load only when the player enters a level — so a main-menu overlay
-is impossible without it. The documentation discourages it, and fairly: mods with
-this flag load at startup and can't be disabled without restarting the game. This
-mod needs it because "tips on the main menu" was part of the brief.
+Without it, mods load only when the player enters a level or joins a multiplayer
+session, so a title-screen overlay is impossible on a fresh boot.
+
+The documentation discourages the flag because it makes a mod undisableable
+without a restart. There is a sharper reason to avoid it: a mod with this flag
+runs **before the player can reach the mods menu**, so a fatal error in it — a
+crash, or a construct that kills the in-game compiler — locks the player out of
+Besiege completely, with no in-game way to disable the offending mod. Recovering
+means deleting the mod folder by hand.
+
+This mod originally used it, to satisfy "tips on the main menu", and hit exactly
+that failure. It now omits it. The assistant loads on entering a level; because
+mods are never unloaded, it is present on the main menu from then on — which
+covers most of the benefit at none of the risk.
 
 ## Resources vs runtime loading
 
@@ -160,6 +170,34 @@ same way, so this is worth doing across the board rather than case by case.
 
 Note that `mcs` stops after an `error 234`, so one of these can mask every other
 error in the assembly.
+
+## Never name a member after its own type
+
+This is legal C# — the spec's "Color Color" rule (§7.6.4.1) explicitly allows a
+member and a type to share a name:
+
+```csharp
+public enum Mood { Idle, Talk }
+
+public class Tip {
+    public Mood Mood = Mood.Talk;   // legal, and Roslyn compiles it fine
+}
+```
+
+Besiege's in-game Mono compiler recurses forever trying to resolve it. The result
+is not a compile error — **the entire game dies with a SIGABRT** partway through
+mod loading, having allocated several GB, with nothing written to `Player.log`
+after the compiler's assemblies are loaded. The game will not launch at all until
+the offending mod is removed, which makes it easy to misread as a broken install.
+
+Rename the member (`Tip.Emotion` here). Worth grepping a mod for the pattern
+before shipping:
+
+```
+grep -nE '(public|private|protected|internal) +([A-Z]\w*) +\2 *[=;{]' *.cs
+```
+
+The same caution applies to a local or parameter named after its own type.
 
 ## Things that bit, or nearly did
 

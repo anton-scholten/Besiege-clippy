@@ -22,10 +22,15 @@ builder and during simulation. Character art is swappable.
 	     the network, so it is safe in multiplayer sessions. -->
 	<MultiplayerCompatible>true</MultiplayerCompatible>
 
-	<!-- Required: without this the mod is only loaded once the player enters a
-	     level, and the assistant could not appear on the main menu at all.
-	     The trade-off is that disabling the mod needs a game restart. -->
-	<LoadInTitleScreen />
+	<!-- Deliberately NOT using <LoadInTitleScreen />.
+	     With it, the mod is loaded at startup, which is the only way to show the
+	     assistant on the title screen before you have played anything. But it also
+	     means the game boots this mod's code before you can reach the mods menu,
+	     so any fatal error in it locks you out of Besiege entirely.
+	     Without it, the mod loads when you enter a level. The game always starts
+	     normally, and the assistant only appears once the mod is enabled and you
+	     are in the game. Mods are never unloaded, so after that first level the
+	     assistant is present on the main menu too. -->
 
 	<LoadOrder>0</LoadOrder>
 

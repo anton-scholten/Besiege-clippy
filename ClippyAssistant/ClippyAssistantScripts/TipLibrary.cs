@@ -8,12 +8,17 @@ namespace ClippyAssistant
     public class Tip
     {
         public string Text;
-        public Mood Mood = Mood.Talk;
 
-        public Tip(string text, Mood mood)
+        // Deliberately NOT named "Mood". A member with the same name as its own
+        // type is legal C# (the spec's "Color Color" case), but it sends Besiege's
+        // in-game Mono compiler into an infinite recursion that takes the whole
+        // game down with a SIGABRT before it can report any error.
+        public Mood Emotion = Mood.Talk;
+
+        public Tip(string text, Mood emotion)
         {
             Text = text;
-            Mood = mood;
+            Emotion = emotion;
         }
     }
 

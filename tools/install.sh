@@ -89,7 +89,8 @@ cat <<'EOF'
 
 Done. Next:
   1. Start Besiege and enable "Clippy Assistant" in the mods menu.
-  2. The mod loads on the title screen, so a restart is needed after enabling it.
+  2. Enter a level. The mod loads then (not at startup), and the assistant appears.
+     No restart needed. It stays on screen afterwards, including on the main menu.
   3. In game: Ctrl+J toggles the assistant, Ctrl+L asks for a tip,
      right-click the character for options, drag it to move it.
 

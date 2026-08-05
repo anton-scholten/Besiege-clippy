@@ -21,10 +21,17 @@ Would you like help with that?
 ./tools/install.sh --uninstall
 ```
 
-Set `BESIEGE_DIR` if your install isn't found automatically. Then start Besiege,
-enable **Clippy Assistant** in the mods menu, and restart the game — the mod
-declares `LoadInTitleScreen` so that it can also be present on the main menu, and
-that flag only takes effect at startup.
+Set `BESIEGE_DIR` if your install isn't found automatically. Then start Besiege
+and enable **Clippy Assistant** in the mods menu. The assistant appears once you
+enter a level — mods without `LoadInTitleScreen` are loaded at that point, not at
+startup. No restart needed.
+
+This mod deliberately does *not* use `LoadInTitleScreen`. It could, and that is
+the only way to show the assistant on the title screen before you've played
+anything, but it would mean Besiege runs this mod's code before you can reach the
+mods menu — so any fatal error in it would lock you out of the game entirely. The
+game always boots normally this way. Mods are never unloaded once loaded, so after
+that first level the assistant is present on the main menu too.
 
 ## Using it
 
@@ -49,7 +56,9 @@ Settings are stored under `Besiege_Data/Mods/Data/ClippyAssistant_<mod-id>/confi
 Tips come from plain text files in `ClippyAssistant/Tips/`. There are two kinds:
 
 **Idle tips**, drawn from a pool chosen by where you are — `mainmenu.txt`,
-`levelselect.txt`, `builder.txt`, `simulation.txt` — on a timer you control.
+`levelselect.txt`, `builder.txt`, `simulation.txt` — on a timer you control. The
+`mainmenu` pool is used whenever you're back on the title screen after the mod has
+loaded, i.e. from your second visit onwards in a session.
 
 **Event tips**, in `events.txt`, triggered by things the mod loader tells us
 about: the simulation starting or stopping, the machine being destroyed, a machine

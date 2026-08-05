@@ -340,7 +340,7 @@ namespace ClippyAssistant
             _nextAutoTipAt = Now + _settings.TipInterval;
 
             // The very first thing the assistant says gets the full entrance.
-            SetMood(_hasGreeted ? tip.Mood : Mood.Greet, true);
+            SetMood(_hasGreeted ? tip.Emotion : Mood.Greet, true);
             _hasGreeted = true;
         }
 
