@@ -129,6 +129,14 @@ instead of via a game launch. Two constructs to avoid are documented in
 [docs/MODDING-NOTES.md](docs/MODDING-NOTES.md): **`enum` declarations crash it
 outright**, and so does naming a member after its own type.
 
+**It borrows Besiege's own UI style rather than inventing one.** The font is the
+game's (`Berlin Sans FB Demi Bold`), labels are capitalised the way Besiege
+capitalises its menus, and buttons use the game's own `ScaleOnMouseOverUI` and
+`SoundOnClickUI` components — copied off real game buttons with the documented
+`ModUtility.CopyComponent`, so they carry Besiege's exact hover scale, press dip
+and click sound. Nothing is bundled or guessed; it is all read from the running
+game, and every use falls back gracefully if a future update moves it.
+
 **The overlay is uGUI, not `OnGUI`.** Besiege's own HUD and menus are Screen Space
 Overlay canvases, and Unity draws those on top of all IMGUI output — an `OnGUI`
 assistant would be hidden behind the main menu. A canvas with a high

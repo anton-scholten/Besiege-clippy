@@ -22,7 +22,8 @@ namespace ClippyAssistant
 
         private static Font _font;
 
-        public static Font DefaultFont
+        /// <summary>Unity's stock font, used only if Besiege's cannot be found.</summary>
+        public static Font FallbackFont
         {
             get
             {
@@ -43,6 +44,12 @@ namespace ClippyAssistant
                 }
                 return _font;
             }
+        }
+
+        /// <summary>The font every piece of assistant UI is drawn in.</summary>
+        public static Font DefaultFont
+        {
+            get { return BesiegeSkin.Font; }
         }
 
         public static Canvas CreateCanvas(GameObject host, int sortingOrder)
@@ -136,13 +143,16 @@ namespace ClippyAssistant
             Text text = CreateText(name + "Label", background.transform, fontSize, textColour,
                                    TextAnchor.MiddleCenter);
             Stretch(text.rectTransform, 6f, 2f);
-            text.text = label;
+            text.text = BesiegeSkin.Caption(label);
 
             if (onClick != null)
             {
                 Action captured = onClick;
                 button.onClick.AddListener(delegate { captured(); });
             }
+
+            // Besiege's own hover/press scaling and click sound.
+            BesiegeSkin.ApplyButtonFeel(background.gameObject, background.rectTransform);
             return button;
         }
 
@@ -233,12 +243,51 @@ namespace ClippyAssistant
     /// controller does not have to implement the event interfaces itself.
     /// </summary>
     public class PointerRelay : MonoBehaviour,
-        IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
+        IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler,
+        IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
     {
         public Action<PointerEventData> Clicked;
         public Action<PointerEventData> DragBegin;
         public Action<PointerEventData> Dragged;
         public Action<PointerEventData> DragEnd;
+
+        // Hover/press, used to drive Besiege's own button animation components.
+        public Action PointerEnter;
+        public Action PointerExit;
+        public Action PointerDown;
+        public Action PointerUp;
+
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            if (PointerEnter != null)
+            {
+                PointerEnter();
+            }
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            if (PointerExit != null)
+            {
+                PointerExit();
+            }
+        }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (PointerDown != null)
+            {
+                PointerDown();
+            }
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            if (PointerUp != null)
+            {
+                PointerUp();
+            }
+        }
 
         public void OnPointerClick(PointerEventData eventData)
         {

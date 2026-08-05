@@ -63,6 +63,10 @@ namespace ClippyAssistant
             _settings = AssistantSettings.Load();
             _tips = TipLibrary.Load();
 
+            // Pick up Besiege's font, button animation and click sound before any
+            // UI is built, so the assistant matches the game's own menus.
+            BesiegeSkin.Resolve(gameObject);
+
             UIBuilder.CreateCanvas(gameObject, CanvasSortingOrder);
             _view = new AssistantView(gameObject, _settings);
             HookViewCallbacks();

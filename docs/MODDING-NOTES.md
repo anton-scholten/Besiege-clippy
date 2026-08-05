@@ -248,6 +248,56 @@ grep -nE '(public|private|protected|internal) +([A-Z]\w*) +\2 *[=;{]' *.cs
 
 The same caution applies to a local or parameter named after its own type.
 
+## Matching Besiege's UI style
+
+Besiege's menus have a recognisable look: a heavy humanist font, capitalised
+labels, and buttons that pop slightly on hover and dip on press with a soft
+click. All of that can be taken from the running game instead of reproduced.
+
+| What | Where it comes from |
+| --- | --- |
+| Font | `Berlin Sans FB Demi Bold`, found via `Resources.FindObjectsOfTypeAll<Font>()` |
+| Hover / press animation | `ScaleOnMouseOverUI` (game class) |
+| Click sound | `SoundOnClickUI` (game class), clip re-hosted on our own AudioSource |
+| Capitalised labels | Besiege writes UI text in capitals, e.g. `"BLOCKS"` |
+
+`ScaleOnMouseOverUI` has `objToScale`, `sizeScaler` and `mousePressedScale`, plus
+`MouseOver()`/`MouseExit()`/`MouseDown()`/`MouseUp()` which the game drives from
+EventTrigger entries. A mod can copy an instance off a real game button with the
+documented `ModUtility.CopyComponent`, which brings the game's exact tuning
+values along, then point `objToScale` at its own RectTransform and call those four
+methods from its own pointer handlers.
+
+Use `Resources.FindObjectsOfTypeAll<T>()` rather than `FindObjectOfType<T>()` to
+locate prototypes: a lot of menu UI lives on inactive objects, which the latter
+skips.
+
+One caveat on the click sound: `SoundOnClickUI.audioSource` points at an
+AudioSource in whatever scene the prototype came from, so copying the component
+verbatim leaves a dangling reference after the next scene load. Copy the *clip*
+onto an AudioSource of your own instead.
+
+These are internal game classes, not the stable `Modding` namespace, so a Besiege
+update can rename or remove them. Guard every use and fall back to something
+built in — the cost of being wrong should be "looks slightly less native", not a
+broken mod.
+
+## UI Factory 3
+
+[UI Factory 3](https://gitlab.com/dagriefaa/ui-factory-3) is a separate mod that
+several popular Besiege mods depend on. It ships an asset bundle of
+Besiege-styled uGUI prefabs plus a JSON serialiser (`Besiege.UI`,
+`Besiege.UI.Serialization`) that rebuilds UI hierarchies at runtime, with prefabs
+authored in the Unity Editor.
+
+This mod does not use it. Depending on it would mean Clippy requires UIF3 to be
+installed and load-ordered, and its documented API is mostly serialisation
+plumbing — the value is the prefab bundle and the editor workflow, neither of
+which helps when the requirement is just "use the game's font and button feel".
+Taking those directly from the running game keeps the mod self-contained.
+
+It is a reasonable choice for a mod with a large, visually authored UI.
+
 ## Things that bit, or nearly did
 
 - `mod.besiege.co.uk` serves the docs over plain HTTP with a broken TLS handshake

@@ -16,11 +16,11 @@ namespace ClippyAssistant
         // Layout constants, in canvas reference pixels (1920x1080).
         private const float BubbleWidth = 420f;
         private const float BubblePadding = 26f;
-        private const float ButtonRowHeight = 42f;
+        private const float ButtonRowHeight = 46f;
         private const float ButtonGap = 8f;
         private const float TailSize = 34f;
-        private const int TipFontSize = 22;
-        private const int ButtonFontSize = 18;
+        private const int TipFontSize = 24;
+        private const int ButtonFontSize = 20;
 
         // -- callbacks ---------------------------------------------------------------
 
@@ -389,9 +389,9 @@ namespace ClippyAssistant
             _panel.pivot = new Vector2(0.5f, 0.5f);
 
             float y = -18f;
-            Text title = UIBuilder.CreateText("Title", _panel, 24, Color.white, TextAnchor.UpperCenter);
+            Text title = UIBuilder.CreateText("Title", _panel, 26, Color.white, TextAnchor.UpperCenter);
             PlaceRow(title.rectTransform, width, 32f, ref y, gap);
-            title.text = "Assistant options";
+            title.text = BesiegeSkin.Caption("Assistant options");
 
             _characterLabel = AddStepperRow(_panel, width, rowHeight, ref y, gap,
                 delegate { CycleCharacter(-1); }, delegate { CycleCharacter(1); });
@@ -528,10 +528,10 @@ namespace ClippyAssistant
 
             if (_toggleLabels.Count >= 4)
             {
-                _toggleLabels[0].text = Check(_settings.ShowInMenus) + "  Show in menus";
-                _toggleLabels[1].text = Check(_settings.ShowInBuilder) + "  Show while building";
-                _toggleLabels[2].text = Check(_settings.ShowInSimulation) + "  Show while simulating";
-                _toggleLabels[3].text = Check(_settings.AutoTips) + "  Offer tips automatically";
+                _toggleLabels[0].text = Check(_settings.ShowInMenus) + "  " + BesiegeSkin.Caption("Show in menus");
+                _toggleLabels[1].text = Check(_settings.ShowInBuilder) + "  " + BesiegeSkin.Caption("Show while building");
+                _toggleLabels[2].text = Check(_settings.ShowInSimulation) + "  " + BesiegeSkin.Caption("Show while simulating");
+                _toggleLabels[3].text = Check(_settings.AutoTips) + "  " + BesiegeSkin.Caption("Offer tips automatically");
             }
             if (_characterLabel != null)
             {
@@ -540,7 +540,7 @@ namespace ClippyAssistant
             }
             if (_intervalLabel != null)
             {
-                _intervalLabel.text = "Tip every " + Mathf.RoundToInt(_settings.TipInterval) + "s";
+                _intervalLabel.text = BesiegeSkin.Caption("Tip every " + Mathf.RoundToInt(_settings.TipInterval) + "s");
             }
             if (_sizeLabel != null)
             {
