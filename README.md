@@ -77,10 +77,11 @@ limits, which are wider:
 Type past the slider's reach and it simply parks at its end while the real value
 is kept.
 
-**Pick an animation yourself.** The **Animation** selector is on *Auto* by
-default, which is the assistant choosing for itself as it always has. Pick any
-animation the character has — the mod's own packs name theirs after the moods,
-the classic agents bring dozens — and it plays that one on repeat instead. A
+**Pick an animation yourself.** The **Animation** dropdown is on *Auto* by
+default, which is the assistant choosing for itself as it always has. Open it for
+a scrollable list of every animation the character has — the mod's own packs name
+theirs after the moods, the classic agents bring dozens — and click one to have
+it played on repeat instead. A
 **Frame** slider appears underneath it: leave it at `0` to watch the animation
 run, or pick a frame to stand the assistant still on it. Back to *Auto* and the
 slider goes away along with the pose.

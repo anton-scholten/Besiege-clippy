@@ -36,6 +36,8 @@ namespace ClippyAssistant
         // fire Besiege's own keyboard shortcuts.
         public const string InputFieldPrefab = "Input Field";
         public const string OptionPrefab = "Options";
+        /// <summary>A themed UnityEngine.UI.Dropdown: a scrollable list of choices.</summary>
+        public const string DropdownPrefab = "Text Dropdown";
         public const string BlurPrefab = "Blur";
 
         /// <summary>
@@ -179,7 +181,23 @@ namespace ClippyAssistant
             {
                 return null;
             }
-            Text label = go.GetComponentInChildren<Text>(true);
+            Text label = Style(go.GetComponentInChildren<Text>(true), fontSize, alignment);
+            if (label != null)
+            {
+                label.text = text;
+            }
+            return label;
+        }
+
+        /// <summary>
+        /// Sizes and aligns a label we own, and takes its Translator off.
+        ///
+        /// Separate from <see cref="Caption"/> for controls where the label to style
+        /// is not the first Text in the hierarchy -- a Dropdown has its caption, and
+        /// the item template it clones for every row, and both need doing.
+        /// </summary>
+        public static Text Style(Text label, int fontSize, TextAnchor alignment)
+        {
             if (label == null)
             {
                 return null;
@@ -192,7 +210,6 @@ namespace ClippyAssistant
                 UnityEngine.Object.Destroy(translator);
             }
 
-            label.text = text;
             if (fontSize > 0)
             {
                 label.fontSize = fontSize;

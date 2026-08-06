@@ -15,8 +15,19 @@ namespace ClippyAssistant
     {
         public static Assistant Instance { get; private set; }
 
-        /// <summary>Above Besiege's own canvases, so the assistant is never covered.</summary>
-        private const int CanvasSortingOrder = 30000;
+        /// <summary>
+        /// Above Besiege's own canvases, so the assistant is never covered -- but
+        /// below 30000, which is the sorting order UnityEngine.UI.Dropdown hardcodes
+        /// for the canvas it puts a popup list on. Sitting *at* 30000 means the
+        /// options panel's animation list ties with the window it belongs to and
+        /// loses: invisible, and unclickable behind the window. Its blocker takes
+        /// one less (29999), so it still covers the panel and a click outside the
+        /// list closes it rather than landing on whatever is underneath.
+        ///
+        /// Besiege's own UI does not set a sorting order in code at all, so there is
+        /// nothing between here and there to collide with.
+        /// </summary>
+        private const int CanvasSortingOrder = 29000;
 
         private const float GreetDelay = 2.5f;
         private const float EventTipDelay = 1.2f;

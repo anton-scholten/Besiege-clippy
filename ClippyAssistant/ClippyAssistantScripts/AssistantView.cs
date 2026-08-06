@@ -132,12 +132,29 @@ namespace ClippyAssistant
         private UnityEngine.UI.InputField _customTextInput;
         private Besiege.UI.Bridge.Option _characterOption;
         private Besiege.UI.Bridge.Option _animationOption;
+        private UnityEngine.UI.Dropdown _animationDropdown;
         private UnityEngine.UI.Slider _frameSlider;
         private UnityEngine.UI.InputField _frameInput;
         private bool _refreshing;
 
         /// <summary>First entry of the animation selector: let the mood decide.</summary>
         private const string AutoAnimation = "Auto";
+
+        /// <summary>Gap between a row of a dropdown's list and the edge of its background.</summary>
+        private const float DropdownTextInset = 14f;
+
+        /// <summary>
+        /// The same gap for the closed control's caption, which needs a larger
+        /// number to look like the smaller one.
+        ///
+        /// A list row's label sits inside an item, inside a viewport, each carrying
+        /// padding of its own, and the inset above is added on top of all of it. The
+        /// caption has none of that -- its parent starts at the control's edge -- so
+        /// an equal inset puts the caption noticeably left of the list that opens
+        /// under it. This is the difference measured off the two, so the name of the
+        /// animation sits at the same place whether the list is open or shut.
+        /// </summary>
+        private const float DropdownCaptionInset = 28f;
 
         /// <summary>"Auto" followed by the current pack's animation names.</summary>
         private readonly List<string> _animationChoices = new List<string>();
@@ -251,9 +268,21 @@ namespace ClippyAssistant
         {
             try
             {
+                // A dropdown's list template is inactive art we did not build and do
+                // not own: it is authored to be cloned per row, and second-guessing
+                // it would mean disabling parts of somebody else's control.
+                Transform template = _animationDropdown != null
+                    ? _animationDropdown.template
+                    : null;
+
                 Graphic[] graphics = _host.GetComponentsInChildren<Graphic>(true);
                 for (int i = 0; i < graphics.Length; i++)
                 {
+                    if (template != null && graphics[i] != null &&
+                        graphics[i].transform.IsChildOf(template))
+                    {
+                        continue;
+                    }
                     Graphic g = graphics[i];
                     if (g == null || !g.enabled || g.color.a <= 0.02f)
                     {
@@ -1204,7 +1233,6 @@ namespace ClippyAssistant
             _content.offsetMax = new Vector2(-WindowPadding, -TopBarHeight);
 
             BuildRows();
-            AuditGraphics("options window");
         }
 
         /// <summary>
@@ -1256,7 +1284,12 @@ namespace ClippyAssistant
 
             // "Auto" plus every animation the pack has. Picking one holds it on
             // repeat instead of letting the mood choose.
-            _animationOption = AddSelectorRow(ref y, "Animation", delegate(int index)
+            //
+            // A dropdown rather than the arrow selector used for the character: an
+            // agent brings dozens of animations, and stepping to the eightieth one
+            // arrow by arrow is not a way of finding anything. The list scrolls and
+            // one click picks. If UIFactory cannot supply it, the arrows still work.
+            Action<int> chooseAnimation = delegate(int index)
             {
                 _settings.Animation = index > 0 && index < _animationChoices.Count
                     ? _animationChoices[index]
@@ -1265,7 +1298,14 @@ namespace ClippyAssistant
                 // frozen, so the frame always starts back at "play".
                 _settings.AnimationFrame = 0;
                 CommitSettings();
-            });
+            };
+            RectTransform animationRow = NewRow(ref y, RowHeight);
+            AddRowLabel(animationRow, "Animation");
+            _animationDropdown = AddDropdown(animationRow, "Animation", chooseAnimation);
+            if (_animationDropdown == null)
+            {
+                _animationOption = AddSelector(animationRow, "Animation", chooseAnimation);
+            }
 
             if (_rowsHaveFrame)
             {
@@ -1387,6 +1427,7 @@ namespace ClippyAssistant
             }
 
             UIBuilder.SetSize(_window, WindowWidth, -y + TopBarHeight + WindowPadding);
+            AuditGraphics("options window");
         }
 
         /// <summary>The animation the player pinned, if this pack has one by that name.</summary>
@@ -1405,6 +1446,7 @@ namespace ClippyAssistant
         {
             _characterOption = null;
             _animationOption = null;
+            _animationDropdown = null;
             _menusToggle = null;
             _builderToggle = null;
             _simulationToggle = null;
@@ -1782,12 +1824,190 @@ namespace ClippyAssistant
         /// Label plus UIFactory's Option control -- the &lt; value &gt; cycler Besiege
         /// uses in the block mapper for a choice between named alternatives.
         /// </summary>
+        /// <summary>
+        /// Label plus a themed dropdown: the current choice, and a scrollable list
+        /// of all of them on a click.
+        ///
+        /// This is UIFactory's "Text Dropdown", which is a stock
+        /// UnityEngine.UI.Dropdown wearing Besiege's skin -- so the list, its
+        /// scrolling and its click-outside-to-close all come for free. Returns null
+        /// if the prefab is missing or is not a Dropdown, and the caller falls back
+        /// to the arrow selector rather than leaving the row empty.
+        /// </summary>
+        private UnityEngine.UI.Dropdown AddDropdown(RectTransform row, string caption,
+                                                    Action<int> onChanged)
+        {
+            GameObject go = UIF.Spawn(UIF.DropdownPrefab, row);
+            if (go == null)
+            {
+                return null;
+            }
+
+            UnityEngine.UI.Dropdown dropdown = go.GetComponent<UnityEngine.UI.Dropdown>();
+            if (dropdown == null)
+            {
+                UnityEngine.Object.Destroy(go);
+                return null;
+            }
+
+            go.name = caption;
+            UIF.Span(UIF.Rect(go), LabelFraction + 0.02f, 1f);
+
+            // Two labels to style, not one: the caption showing the current choice,
+            // and the item template, which is cloned for every row in the list.
+            UIF.Style(dropdown.captionText, ButtonFontSize, TextAnchor.MiddleLeft);
+            UIF.Style(dropdown.itemText, ButtonFontSize, TextAnchor.MiddleLeft);
+
+            // Both labels are fixed-width rects authored for the prefab's own width,
+            // so once the control is stretched to this row they no longer line up
+            // with it -- the caption hangs off the left of its background, and a row
+            // in the list loses its first letter to the viewport's edge. Stretching
+            // them makes the text follow the control, and the inset keeps it off the
+            // edge. The caption leaves the chevron its corner.
+            FitLabel(dropdown.captionText, DropdownCaptionInset, RowHeight);
+            FitLabel(dropdown.itemText, DropdownTextInset, DropdownTextInset);
+
+            MakeListOpaque(dropdown);
+            GrowListRowsRightwards(dropdown);
+
+            Action<int> captured = onChanged;
+            if (captured != null)
+            {
+                dropdown.onValueChanged.AddListener(delegate(int index)
+                {
+                    if (!_refreshing)
+                    {
+                        captured(index);
+                    }
+                });
+            }
+            return dropdown;
+        }
+
+        /// <summary>
+        /// Stretches a label across its parent, inset by the given margins.
+        ///
+        /// Vertically it takes the whole height; the alignment decides where the
+        /// text sits within that, and every label here is middle-aligned.
+        /// </summary>
+        private static void FitLabel(Text label, float left, float right)
+        {
+            if (label == null)
+            {
+                return;
+            }
+            RectTransform rect = label.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(left, 0f);
+            rect.offsetMax = new Vector2(-right, 0f);
+        }
+
+        /// <summary>
+        /// Makes a list row grow to the right when it is picked out, not sideways.
+        ///
+        /// Besiege swells a control slightly under the pointer -- that is
+        /// ScaleAnimation, and it is part of how the game's UI feels. A rect scales
+        /// about its pivot, and these are pivoted in the middle, so a row grows both
+        /// ways at once and its left-aligned text slides out past the inset and off
+        /// the edge of the list. Stretching the labels to the full width of a row
+        /// made that worse, not better: the wider the rect, the further the same
+        /// scale carries its left edge.
+        ///
+        /// Pivoting on the left edge keeps the animation and takes the sideways
+        /// travel out of it -- the text stays where it is and simply gets bigger.
+        /// The offsets are put back afterwards because moving a pivot moves the rect
+        /// with it.
+        /// </summary>
+        private static void GrowListRowsRightwards(UnityEngine.UI.Dropdown dropdown)
+        {
+            try
+            {
+                if (dropdown == null || dropdown.template == null)
+                {
+                    return;
+                }
+
+                // The template, not the live list: every row is cloned from it, so
+                // this is done once and before there is anything to see.
+                Besiege.UI.Bridge.ScaleAnimation[] animations =
+                    dropdown.template.GetComponentsInChildren<Besiege.UI.Bridge.ScaleAnimation>(true);
+                for (int i = 0; i < animations.Length; i++)
+                {
+                    RectTransform target = animations[i].Target != null
+                        ? animations[i].Target
+                        : animations[i].transform as RectTransform;
+                    if (target == null || target.pivot.x == 0f)
+                    {
+                        continue;
+                    }
+
+                    Vector2 min = target.offsetMin;
+                    Vector2 max = target.offsetMax;
+                    target.pivot = new Vector2(0f, target.pivot.y);
+                    target.offsetMin = min;
+                    target.offsetMax = max;
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not settle the animation list's hover: " + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// Gives the popup list something solid to sit on.
+        ///
+        /// Besiege's panels are deliberately translucent -- they are meant to have
+        /// the 3D world behind them. A dropdown opening over the options panel puts
+        /// one translucent panel on another, and what shows through is not scenery
+        /// but the rows underneath: the toggles read straight through the list and
+        /// nothing is legible.
+        ///
+        /// C_BG_TOOLTIP is the game's own answer to this. It is the only opaque
+        /// colour in the palette, and it is opaque for exactly this reason -- it
+        /// backs tooltips, which float over whatever happens to be behind them.
+        ///
+        /// The template is what every popup is cloned from, so this is set once and
+        /// applies to the list itself.
+        /// </summary>
+        private static void MakeListOpaque(UnityEngine.UI.Dropdown dropdown)
+        {
+            try
+            {
+                if (dropdown == null || dropdown.template == null)
+                {
+                    return;
+                }
+
+                // On the template's own object, so it is behind everything the list
+                // draws -- and so it works whether or not the prefab put a
+                // background there itself.
+                Image background = dropdown.template.GetComponent<Image>();
+                if (background == null)
+                {
+                    background = dropdown.template.gameObject.AddComponent<Image>();
+                }
+                background.color = Besiege.UI.Consts.C_BG_TOOLTIP;
+                background.enabled = true;
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not back the animation list: " + e.Message);
+            }
+        }
+
         private Besiege.UI.Bridge.Option AddSelectorRow(ref float y, string caption,
                                                         Action<int> onChanged)
         {
             RectTransform row = NewRow(ref y, RowHeight);
             AddRowLabel(row, caption);
+            return AddSelector(row, caption, onChanged);
+        }
 
+        private Besiege.UI.Bridge.Option AddSelector(RectTransform row, string caption,
+                                                     Action<int> onChanged)
+        {
             GameObject go = UIF.Spawn(UIF.OptionPrefab, row);
             if (go == null)
             {
@@ -1870,6 +2090,65 @@ namespace ClippyAssistant
             _refreshing = false;
         }
 
+        /// <summary>
+        /// Points a dropdown at a list of choices and one of them.
+        ///
+        /// The same care as the arrow selector: the list is only rewritten when it
+        /// really differs, because refilling a dropdown closes and rebuilds anything
+        /// the player has open, and this runs on every refresh.
+        /// </summary>
+        private void SetDropdown(UnityEngine.UI.Dropdown dropdown, List<string> choices,
+                                 int index, string what)
+        {
+            if (dropdown == null || choices == null)
+            {
+                return;
+            }
+            if (index < 0 || index >= choices.Count)
+            {
+                index = 0;
+            }
+
+            _refreshing = true;
+            try
+            {
+                if (!SameOptions(dropdown.options, choices))
+                {
+                    dropdown.ClearOptions();
+                    dropdown.AddOptions(new List<string>(choices));
+                }
+                if (dropdown.value != index)
+                {
+                    dropdown.value = index;
+                }
+                // ClearOptions leaves the caption showing the old choice, and
+                // assigning the same value again is a no-op, so say it outright.
+                dropdown.RefreshShownValue();
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not fill the " + what + " list: " + e.Message);
+            }
+            _refreshing = false;
+        }
+
+        private static bool SameOptions(List<UnityEngine.UI.Dropdown.OptionData> a,
+                                        List<string> b)
+        {
+            if (a == null || b == null || a.Count != b.Count)
+            {
+                return false;
+            }
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a[i] == null || a[i].text != b[i])
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         /// <summary>Feeds the installed character folders into the selector.</summary>
         private void PopulateCharacterOption()
         {
@@ -1886,7 +2165,7 @@ namespace ClippyAssistant
         /// </summary>
         private void PopulateAnimationOption()
         {
-            if (_animationOption == null)
+            if (_animationOption == null && _animationDropdown == null)
             {
                 return;
             }
@@ -1901,9 +2180,11 @@ namespace ClippyAssistant
             // Resolved through the pack rather than matched as text, so a name
             // hand-typed into settings.txt in the wrong case still finds itself.
             AnimationClip pinned = PinnedClip();
-            SetSelector(_animationOption, _animationChoices,
-                        pinned != null ? _animationChoices.IndexOf(pinned.Name) : 0,
-                        "animation");
+            int index = pinned != null ? _animationChoices.IndexOf(pinned.Name) : 0;
+
+            // Whichever control the row ended up with.
+            SetDropdown(_animationDropdown, _animationChoices, index, "animation");
+            SetSelector(_animationOption, _animationChoices, index, "animation");
         }
 
         private static bool SameStrings(List<string> a, List<string> b)

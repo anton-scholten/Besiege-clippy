@@ -579,8 +579,52 @@ match the `.prefab` filenames):
 | `Text Button` | `Button` + `ScaleAnimation` + label | 167×38 |
 | `Text Toggle` | `Toggle` + full-area checkmark + label | 167×38 |
 | `Options` | The mapper-style `< value >` selector | 250×38 |
+| `Text Dropdown` | A stock `UnityEngine.UI.Dropdown` in Besiege's skin | |
 | `Slider` | `Slider` + handle | 200×32 |
-| `Blur`, `Mask`, `Icon`, `Input Field`, `Scroll View`, dropdowns, tooltips | | |
+| `Blur`, `Mask`, `Icon`, `Input Field`, `Scroll View`, `Button Dropdown`, `Icon Toggle`, tooltips | | |
+
+`Text Dropdown` is worth knowing about: it is the only stock control here, so its
+scrolling list, its click-outside-to-close and its `options` / `value` /
+`onValueChanged` are Unity's, already skinned. For a choice out of more than a
+handful it beats `Options`, whose arrows step one at a time. Style
+`Dropdown.captionText` **and** `Dropdown.itemText` — the latter is the row
+template, cloned for every entry — and leave the rest of the template alone.
+
+Both of those labels are **fixed-width rects authored for the prefab's own
+width**, exactly like `Options`' `Label` child. Resize the control to fit a row
+and the text no longer lines up with it: the caption hangs off the left of its
+own background, and rows in the list lose their first letter to the viewport's
+edge. Stretch each label (`anchorMin/Max` 0→1) with an inset of a dozen pixels,
+and leave the caption's right side clear for the chevron.
+
+Stretching them has a sting in the tail. `ScaleAnimation` — Besiege's swell under
+the pointer — scales a rect about its **pivot**, and these are pivoted in the
+middle, so a row grows both ways and its left-aligned text slides out past the
+inset. The wider you make the rect, the further the same scale carries its left
+edge, so fixing the alignment makes the hover worse. `ScaleAnimation.Target` is
+public: pivot it on the left edge (and restore `offsetMin`/`offsetMax`, since
+moving a pivot moves the rect) to keep the animation without the sideways travel.
+`ButtonHoverScale` and `ButtonPressedScale` are **not** public, so the size of
+the effect is not yours to tune — only where it grows from.
+
+**Give the popup list an opaque background.** Besiege's panels are translucent by
+design — they expect the 3D world behind them. A dropdown opening over a window
+stacks one translucent panel on another, and what shows through is not scenery
+but the window's own rows, which makes the list unreadable. `C_BG_TOOLTIP` is the
+game's answer: the one opaque colour in the palette, opaque precisely because it
+backs tooltips, which float over whatever is behind them. Put an `Image` in that
+colour on `Dropdown.template` itself — the template is what each popup is cloned
+from, so it is set once and it sits behind everything the list draws.
+
+**Keep your canvas below sorting order 30000 if you use a dropdown.**
+`UnityEngine.UI.Dropdown.Show` puts the popup list on its own canvas with
+`overrideSorting = true` and `sortingOrder = 30000`, hardcoded — and the blocker
+that catches clicks outside it gets 29999. An overlay canvas at 30000 (the
+obvious "well above everything" number, and what this mod used) ties with the
+popup and wins, so the list is invisible *and* unclickable, which reads as a
+dropdown that does nothing. This mod sits at 29000. Nothing in Besiege's own UI
+sets `Canvas.sortingOrder` from code — only mod.io's windows and SRDebugger do —
+so there is plenty of room down there.
 
 Sprites in the bundle: `Triangle`, `Square`, `Chevron`, `Knob`, `NMSliderKnob`,
 `UIMask`, `Pivot`, `UISprite`, `InputFieldBackground`.
