@@ -22,19 +22,27 @@ namespace ClippyAssistant
     public class AssistantView
     {
         // Layout constants, in canvas reference pixels (1920x1080).
-        private const float BubbleWidth = 430f;
         private const float BubblePadding = 22f;
-        private const float IconButtonSize = 40f;
+        private const float IconButtonSize = 20f;
+        /// <summary>Smallest gap between icons; sets the bubble's minimum height.</summary>
         private const float IconButtonGap = 8f;
-        /// <summary>Height of the icon column, which sets the bubble's minimum height.</summary>
-        private const float IconColumnHeight = IconButtonSize * 3f + IconButtonGap * 2f;
+        /// <summary>Largest gap, so a tall bubble does not fling the icons apart.</summary>
+        private const float IconButtonMaxGap = 22f;
+        /// <summary>Clear space between the wrapped text and the icon column.</summary>
+        private const float IconTextGap = 14f;
+        private const float MinColumnHeight = IconButtonSize * 3f + IconButtonGap * 2f;
+        private const float MaxColumnHeight = IconButtonSize * 3f + IconButtonMaxGap * 2f;
         private const float TailSize = 26f;
         private const int TipFontSize = 21;
         private const int ButtonFontSize = 18;
 
-        /// <summary>Width left for the tip text once the icon column is deducted.</summary>
-        private const float TextWidth =
-            BubbleWidth - BubblePadding * 2f - IconButtonSize - IconButtonGap;
+        /// <summary>Everything in the bubble's width that is not tip text.</summary>
+        private const float BubbleChromeWidth =
+            BubblePadding * 2f + IconButtonSize + IconTextGap;
+        private const float MaxBubbleWidth = 430f;
+        private const float MaxTextWidth = MaxBubbleWidth - BubbleChromeWidth;
+        /// <summary>A short tip still gets a bubble wide enough to look deliberate.</summary>
+        private const float MinTextWidth = 160f;
 
         private const float WindowWidth = 470f;
         private const float WindowPadding = 16f;
@@ -74,6 +82,8 @@ namespace ClippyAssistant
         private Text _bubbleText;
         private RectTransform _tail;
         private RectTransform _buttonRow;
+        /// <summary>Height of one line of tip text, measured from the real font.</summary>
+        private float _lineHeight;
 
         private RectTransform _window;
         private RectTransform _content;
@@ -299,7 +309,7 @@ namespace ClippyAssistant
             bubble.name = "Bubble";
             _bubble = UIF.Rect(bubble);
             _bubble.anchorMin = _bubble.anchorMax = new Vector2(0.5f, 0.5f);
-            UIBuilder.SetSize(_bubble, BubbleWidth, 120f);
+            UIBuilder.SetSize(_bubble, MaxBubbleWidth, BubblePadding * 2f + MinColumnHeight);
 
             // The tail is the tooltip triangle Besiege points at whatever a tooltip
             // is describing -- exactly the job it does here.
@@ -331,18 +341,29 @@ namespace ClippyAssistant
                 rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
                 rect.pivot = new Vector2(0f, 1f);
                 rect.anchoredPosition = new Vector2(BubblePadding, -BubblePadding);
-                UIBuilder.SetSize(rect, TextWidth, 40f);
+                UIBuilder.SetSize(rect, MaxTextWidth, 40f);
+
+                // One line's height, asked of the font that will actually draw the
+                // tips, so the bubble can grow in whole lines instead of by whatever
+                // fraction the last wrapped row happened to need.
+                _bubbleText.text = "Ag";
+                _lineHeight = _bubbleText.preferredHeight;
+                _bubbleText.text = string.Empty;
+                if (_lineHeight <= 1f)
+                {
+                    _lineHeight = TipFontSize * 1.2f;
+                }
             }
 
-            // Three icon buttons stacked down the bubble's right edge, top to
-            // bottom: options, next tip, dismiss.
+            // Three icon buttons down the bubble's right edge, top to bottom:
+            // options, next tip, dismiss. The column is centred on the bubble and
+            // the buttons sit at its top, middle and bottom, so the gaps between
+            // them stay equal whatever height the tip needs.
             _buttonRow = UIBuilder.CreateRect("Buttons", _bubble);
-            _buttonRow.anchorMin = new Vector2(1f, 1f);
-            _buttonRow.anchorMax = new Vector2(1f, 1f);
-            _buttonRow.pivot = new Vector2(1f, 1f);
-            _buttonRow.anchoredPosition = new Vector2(-BubblePadding * 0.5f, -BubblePadding * 0.5f);
-            UIBuilder.SetSize(_buttonRow, IconButtonSize,
-                              IconButtonSize * 3f + IconButtonGap * 2f);
+            _buttonRow.anchorMin = _buttonRow.anchorMax = new Vector2(1f, 0.5f);
+            _buttonRow.pivot = new Vector2(1f, 0.5f);
+            _buttonRow.anchoredPosition = new Vector2(-BubblePadding, 0f);
+            UIBuilder.SetSize(_buttonRow, IconButtonSize, MinColumnHeight);
 
             BuildBubbleButton("Options", _pack.IconOptions, 0, delegate
             {
@@ -406,10 +427,14 @@ namespace ClippyAssistant
 
             UIF.OnClick(button, onClick);
 
+            // Anchored to a fraction of the column rather than offset by a fixed
+            // number of pixels: top, middle, bottom. Resizing the column then
+            // redistributes the three of them evenly on its own.
             RectTransform rect = UIF.Rect(button);
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
-            rect.pivot = new Vector2(0.5f, 1f);
-            rect.anchoredPosition = new Vector2(0f, -slot * (IconButtonSize + IconButtonGap));
+            float fraction = 1f - slot * 0.5f;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, fraction);
+            rect.pivot = new Vector2(0.5f, fraction);
+            rect.anchoredPosition = Vector2.zero;
             UIBuilder.SetSize(rect, IconButtonSize, IconButtonSize);
         }
 
@@ -551,14 +576,33 @@ namespace ClippyAssistant
 
             _bubbleText.text = text;
 
-            // Measure at the final width, then size the bubble to the taller of the
-            // text and the icon column beside it.
-            UIBuilder.SetSize(_bubbleText.rectTransform, TextWidth, 40f);
-            float textHeight = Mathf.Max(28f, _bubbleText.preferredHeight);
-            UIBuilder.SetSize(_bubbleText.rectTransform, TextWidth, textHeight);
+            // preferredWidth is what the text would take unwrapped, so a tip short
+            // enough for one line gets a bubble that fits it instead of a wide,
+            // mostly-empty one. Anything longer is capped and wraps as before.
+            // The 2px is slack: measured to the pixel, the last glyph occasionally
+            // wraps onto a line of its own.
+            float textWidth =
+                Mathf.Clamp(_bubbleText.preferredWidth + 2f, MinTextWidth, MaxTextWidth);
+            if (_lineHeight <= 1f)
+            {
+                _lineHeight = TipFontSize * 1.2f;
+            }
 
-            float body = Mathf.Max(textHeight, IconColumnHeight);
-            UIBuilder.SetSize(_bubble, BubbleWidth, BubblePadding * 2f + body);
+            // Height has to be measured at the final width, since that is what
+            // decides where the wrapping falls. Rounding to whole lines keeps the
+            // padding above and below the text even.
+            UIBuilder.SetSize(_bubbleText.rectTransform, textWidth, _lineHeight);
+            float lines = Mathf.Max(1f, Mathf.Round(_bubbleText.preferredHeight / _lineHeight));
+            float textHeight = lines * _lineHeight;
+            UIBuilder.SetSize(_bubbleText.rectTransform, textWidth, textHeight);
+
+            // The icon column is the floor on height, and is stretched to match a
+            // taller bubble up to a point -- past that it stays put and centres,
+            // rather than leaving one icon marooned at each end.
+            float body = Mathf.Max(textHeight, MinColumnHeight);
+            UIBuilder.SetSize(_bubble, textWidth + BubbleChromeWidth, BubblePadding * 2f + body);
+            UIBuilder.SetSize(_buttonRow, IconButtonSize,
+                              Mathf.Min(body, MaxColumnHeight));
 
             LayoutBubble();
             SetBubbleVisible(true);
