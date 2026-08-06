@@ -40,6 +40,26 @@ namespace ClippyAssistant
         /// <summary>Automatic idle tips, as opposed to event-triggered ones.</summary>
         public bool AutoTips = true;
 
+        /// <summary>
+        /// A message the player typed themselves. While this is set the assistant
+        /// says nothing else: it holds this text up and keeps the bubble open.
+        /// Clearing it hands the assistant back to its normal behaviour.
+        /// Use "\n" for a line break.
+        /// </summary>
+        public string CustomText = "";
+
+        /// <summary>True when the player has pinned a message of their own.</summary>
+        public bool HasCustomText
+        {
+            get { return CustomText != null && CustomText.Trim().Length > 0; }
+        }
+
+        /// <summary>The pinned message as it should be displayed.</summary>
+        public string CustomTextForDisplay
+        {
+            get { return HasCustomText ? CustomText.Trim().Replace("\\n", "\n") : ""; }
+        }
+
         /// <summary>Play the character's own voice clips, if its pack ships any.</summary>
         public bool Sound = true;
         public float SoundVolume = 0.7f;
@@ -75,6 +95,7 @@ namespace ClippyAssistant
                     s.ShowInBuilder = cfg.GetBool("show_in_builder", s.ShowInBuilder);
                     s.ShowInSimulation = cfg.GetBool("show_in_simulation", s.ShowInSimulation);
                     s.AutoTips = cfg.GetBool("auto_tips", s.AutoTips);
+                    s.CustomText = Unescape(cfg.GetString("custom_text", s.CustomText));
                     s.Sound = cfg.GetBool("sound", s.Sound);
                     s.SoundVolume = cfg.GetFloat("sound_volume", s.SoundVolume);
                     s.TipInterval = cfg.GetFloat("tip_interval", s.TipInterval);
@@ -120,6 +141,9 @@ namespace ClippyAssistant
                 sb.AppendLine("show_in_simulation = " + Bool(ShowInSimulation));
                 sb.AppendLine();
                 sb.AppendLine("auto_tips = " + Bool(AutoTips));
+                sb.AppendLine("# Type a message here (or in the options panel) and the assistant");
+                sb.AppendLine("# will hold it up and stay open. Clear it to get tips back.");
+                sb.AppendLine("custom_text = " + Escape(CustomText));
                 sb.AppendLine("sound = " + Bool(Sound));
                 sb.AppendLine("sound_volume = " + Num(SoundVolume));
                 sb.AppendLine("tip_interval = " + Num(TipInterval));
@@ -145,11 +169,37 @@ namespace ClippyAssistant
             {
                 Character = "Clippo";
             }
+            if (CustomText == null)
+            {
+                CustomText = "";
+            }
             TipInterval = Mathf.Clamp(TipInterval, MinTipInterval, MaxTipInterval);
             Scale = Mathf.Clamp(Scale, MinScale, MaxScale);
             SoundVolume = Mathf.Clamp(SoundVolume, MinVolume, MaxVolume);
             AnchorX = Mathf.Clamp01(AnchorX);
             AnchorY = Mathf.Clamp01(AnchorY);
+        }
+
+        /// <summary>
+        /// Makes typed text safe for one "key = value" line. Only a line break
+        /// actually needs handling: it would end the record early, so it is folded
+        /// into a literal "\n" -- the same escape the tip files use, which means a
+        /// player can type "\n" by hand and get a line break either way. A '#' or
+        /// '=' inside the message is fine, since only a leading '#' starts a
+        /// comment and only the first '=' separates key from value.
+        /// </summary>
+        private static string Escape(string value)
+        {
+            if (value == null)
+            {
+                return "";
+            }
+            return value.Replace("\r", "").Replace("\n", "\\n").Trim();
+        }
+
+        private static string Unescape(string value)
+        {
+            return value == null ? "" : value.Trim();
         }
 
         private static string Bool(bool value)

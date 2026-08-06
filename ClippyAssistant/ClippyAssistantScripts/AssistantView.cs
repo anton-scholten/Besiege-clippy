@@ -82,6 +82,7 @@ namespace ClippyAssistant
         private UnityEngine.UI.InputField _intervalInput;
         private UnityEngine.UI.InputField _sizeInput;
         private UnityEngine.UI.InputField _volumeInput;
+        private UnityEngine.UI.InputField _customTextInput;
         private Besiege.UI.Bridge.Option _characterOption;
         private bool _refreshing;
 
@@ -387,6 +388,7 @@ namespace ClippyAssistant
             _intervalInput = null;
             _sizeInput = null;
             _volumeInput = null;
+            _customTextInput = null;
             PanelVisible = false;
         }
 
@@ -716,6 +718,16 @@ namespace ClippyAssistant
 
             AddSeparator(ref y);
 
+            // Own message. Given a caption row and the full width beneath it,
+            // because a sentence needs more room than a value does.
+            AddCaptionRow(ref y, "Say something of your own");
+            _customTextInput = AddTextRow(ref y, "Leave empty for tips",
+                _settings.CustomText, delegate(string typed)
+                {
+                    _settings.CustomText = typed == null ? "" : typed;
+                    CommitSettings();
+                });
+
             // Each row: slider over the useful range, box for anything up to the
             // setting's hard limits. Units live in the caption so the box holds a
             // bare number and stays unambiguous to type into.
@@ -832,6 +844,77 @@ namespace ClippyAssistant
                 UIF.Span(label.rectTransform, 0f, LabelFraction);
             }
             return label;
+        }
+
+        /// <summary>A full-width caption introducing the row beneath it.</summary>
+        private void AddCaptionRow(ref float y, string caption)
+        {
+            RectTransform row = NewRow(ref y, RowHeight * 0.8f);
+            GameObject text = UIF.Spawn(UIF.TextPrefab, row);
+            Text label = UIF.Caption(text, BesiegeSkin.Caption(caption), ButtonFontSize,
+                                     TextAnchor.MiddleLeft);
+            if (label != null)
+            {
+                label.raycastTarget = false;
+                UIF.Span(label.rectTransform, 0f, 1f);
+            }
+        }
+
+        /// <summary>
+        /// A full-width free-text box. Unlike the numeric boxes beside the sliders
+        /// this accepts anything, so validation is off and the placeholder explains
+        /// what an empty box means.
+        /// </summary>
+        private UnityEngine.UI.InputField AddTextRow(ref float y, string placeholder,
+                                                     string value, Action<string> onChanged)
+        {
+            RectTransform row = NewRow(ref y, RowHeight);
+            GameObject box = UIF.Spawn(UIF.InputFieldPrefab, row);
+            if (box == null)
+            {
+                return null;
+            }
+            box.name = "CustomText";
+            UIF.Span(UIF.Rect(box), 0f, 1f);
+
+            UnityEngine.UI.InputField input = box.GetComponent<UnityEngine.UI.InputField>();
+            if (input == null)
+            {
+                return null;
+            }
+
+            input.characterValidation = UnityEngine.UI.InputField.CharacterValidation.None;
+            input.lineType = UnityEngine.UI.InputField.LineType.SingleLine;
+            input.characterLimit = 240;
+            if (input.textComponent != null)
+            {
+                input.textComponent.alignment = TextAnchor.MiddleLeft;
+            }
+
+            Text hint = input.placeholder as Text;
+            if (hint != null)
+            {
+                Besiege.UI.Behaviours.Translator translator =
+                    hint.GetComponent<Besiege.UI.Behaviours.Translator>();
+                if (translator != null)
+                {
+                    UnityEngine.Object.Destroy(translator);
+                }
+                hint.text = placeholder;
+                hint.alignment = TextAnchor.MiddleLeft;
+            }
+
+            input.text = value == null ? "" : value;
+
+            if (onChanged != null)
+            {
+                Action<string> captured = onChanged;
+                input.onEndEdit.AddListener(delegate(string typed)
+                {
+                    if (!_refreshing) { captured(typed); }
+                });
+            }
+            return input;
         }
 
         private void AddSeparator(ref float y)
@@ -1185,6 +1268,12 @@ namespace ClippyAssistant
             SetToggle(_simulationToggle, _settings.ShowInSimulation);
             SetToggle(_autoTipsToggle, _settings.AutoTips);
             SetToggle(_soundToggle, _settings.Sound);
+
+            if (_customTextInput != null && !_customTextInput.isFocused &&
+                _customTextInput.text != _settings.CustomText)
+            {
+                _customTextInput.text = _settings.CustomText;
+            }
 
             SetInput(_intervalInput, _settings.TipInterval, "0", 1f);
             SetInput(_sizeInput, _settings.Scale, "0.00", 1f);

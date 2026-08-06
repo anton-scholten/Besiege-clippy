@@ -225,51 +225,84 @@ static class BlacklistCheck
         return false;
     }
 
+    /// <summary>
+    /// Opcodes whose token names a method or field. Deliberately only these:
+    /// resolving a *type* token (castclass, newarr, ...) as a member is what makes
+    /// Mono abort in native code, uncatchably.
+    ///
+    /// ldftn / ldvirtftn are in the list because that is how a delegate is built,
+    /// and an anonymous method hides its target behind one.
+    /// </summary>
     static bool TakesMemberToken(int op)
-    {
-        // ldftn / ldvirtftn matter as much as call: that is how a delegate is
-        // built, and an anonymous method hides its target behind one.
-        return op == 0x28 || op == 0x6F || op == 0x73 || op == 0x7E ||
-               op == 0x7B || op == 0x80 || op == 0x7D || op == 0xD0 || op == 0x6E ||
-               op == 0xFE06 || op == 0xFE07;
-    }
-
-    static int OperandSize(int op)
     {
         switch (op)
         {
-            case 0x45: return -1;                       // switch
+            case 0x28:                                  // call
+            case 0x6F:                                  // callvirt
+            case 0x73:                                  // newobj
+            case 0x7B: case 0x7C:                       // ldfld, ldflda
+            case 0x7D:                                  // stfld
+            case 0x7E: case 0x7F:                       // ldsfld, ldsflda
+            case 0x80:                                  // stsfld
+            case 0xFE06: case 0xFE07:                   // ldftn, ldvirtftn
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Operand size in bytes, or -1 for `switch`.
+    ///
+    /// This is spelled out per ECMA-335 rather than guessed at by range, because a
+    /// single wrong size desynchronises the whole walk and the next "token" read is
+    /// garbage -- which surfaces as a native assertion inside Mono that no catch
+    /// block can help with. `conv.u8` (0x6E) sitting one past a range boundary was
+    /// exactly that bug.
+    /// </summary>
+    static int OperandSize(int op)
+    {
+        if (op >= 0xFE00)
+        {
+            switch (op)
+            {
+                case 0xFE06: case 0xFE07:               // ldftn, ldvirtftn
+                case 0xFE15: case 0xFE16: case 0xFE1C:  // initobj, constrained., sizeof
+                    return 4;
+                case 0xFE09: case 0xFE0A: case 0xFE0B:  // ldarg, ldarga, starg
+                case 0xFE0C: case 0xFE0D: case 0xFE0E:  // ldloc, ldloca, stloc
+                    return 2;
+                case 0xFE12: case 0xFE19:               // unaligned., no.
+                    return 1;
+            }
+            return 0;
+        }
+
+        switch (op)
+        {
+            case 0x45: return -1;                                    // switch
+
+            // int8 operand
             case 0x0E: case 0x0F: case 0x10: case 0x11: case 0x12: case 0x13:
             case 0x1F: case 0x2B: case 0x2C: case 0x2D: case 0x2E: case 0x2F:
             case 0x30: case 0x31: case 0x32: case 0x33: case 0x34: case 0x35:
-            case 0x36: case 0x37:
+            case 0x36: case 0x37: case 0xDE:
                 return 1;
-            case 0x21: case 0x23: return 8;
 
-            // Two-byte opcodes, per ECMA-335 III.
-            case 0xFE06: case 0xFE07:                   // ldftn, ldvirtftn
-            case 0xFE15: case 0xFE16: case 0xFE1C:      // initobj, constrained., sizeof
+            // int64 / float64 operand
+            case 0x21: case 0x23:
+                return 8;
+
+            // int32, token or branch target
+            case 0x20: case 0x22: case 0x27: case 0x28: case 0x29:
+            case 0x38: case 0x39: case 0x3A: case 0x3B: case 0x3C: case 0x3D:
+            case 0x3E: case 0x3F: case 0x40: case 0x41: case 0x42: case 0x43:
+            case 0x44: case 0x6F: case 0x70: case 0x71: case 0x72: case 0x73:
+            case 0x74: case 0x75: case 0x79: case 0x7B: case 0x7C: case 0x7D:
+            case 0x7E: case 0x7F: case 0x80: case 0x81: case 0x8D: case 0x8F:
+            case 0xA3: case 0xA4: case 0xA5: case 0xC2: case 0xC6: case 0xD0:
+            case 0xDD:
                 return 4;
-            case 0xFE09: case 0xFE0A: case 0xFE0B:      // ldarg, ldarga, starg
-            case 0xFE0C: case 0xFE0D: case 0xFE0E:      // ldloc, ldloca, stloc
-                return 2;
-            case 0xFE12: case 0xFE19:                   // unaligned., no.
-                return 1;
         }
-        if (op >= 0xFE00) { return 0; }
-        if (NoOperand(op)) { return 0; }
-        return 4;
-    }
-
-    static bool NoOperand(int op)
-    {
-        if (op >= 0x00 && op <= 0x0D) { return true; }
-        if (op >= 0x14 && op <= 0x1E) { return true; }
-        if (op == 0x25 || op == 0x26 || op == 0x2A) { return true; }
-        if (op >= 0x46 && op <= 0x6D) { return true; }
-        if (op >= 0x82 && op <= 0xA4) { return true; }
-        if (op >= 0xB3 && op <= 0xC3) { return true; }
-        if (op >= 0xCA && op <= 0xE0) { return true; }
-        return false;
+        return 0;   // everything else is a bare instruction
     }
 }

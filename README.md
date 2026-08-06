@@ -70,7 +70,15 @@ limits, which are wider:
 | Volume | 0–100% | 0–200% (amplified) |
 
 Type past the slider's reach and it simply parks at its end while the real value
-is kept. Settings are stored under
+is kept.
+
+**Say something of your own.** There's a text box in the options panel: type a
+message and the assistant holds it up and keeps the bubble open indefinitely —
+no tips, no events, and *Got it* won't dismiss it. It's a sticky note with a
+paperclip attached to it. Clear the box and the assistant goes straight back to
+normal. `\n` gives you a line break, and the message survives a restart.
+
+Settings are stored under
 `Besiege_Data/Mods/Data/ClippyAssistant_<mod-id>/config/settings.txt`, and the
 same limits apply when editing that file by hand.
 

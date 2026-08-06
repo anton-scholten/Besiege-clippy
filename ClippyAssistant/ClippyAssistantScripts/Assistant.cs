@@ -45,6 +45,9 @@ namespace ClippyAssistant
         private string _queuedPool;
         private float _queuedAt;
 
+        /// <summary>The pinned message currently on screen, or null when not pinned.</summary>
+        private string _pinnedText;
+
         /// <summary>What the assistant is currently interested in talking about.</summary>
         private readonly TipTopics _topics = new TipTopics();
         private readonly LevelWatch _watch = new LevelWatch();
@@ -337,7 +340,7 @@ namespace ClippyAssistant
         /// </summary>
         private void QueueEventTip(string pool)
         {
-            if (pool == null || !_tips.HasPool(pool))
+            if (pool == null || !_tips.HasPool(pool) || _settings.HasCustomText)
             {
                 return;
             }
@@ -356,7 +359,47 @@ namespace ClippyAssistant
         /// <summary>Shows the next tip for wherever the player currently is.</summary>
         public void NextTip()
         {
+            if (_settings.HasCustomText)
+            {
+                // The player has pinned their own message; asking for a tip
+                // re-asserts it rather than talking over it.
+                ShowCustomText();
+                return;
+            }
             ShowFromPool(GameContext.PoolFor(GameContext.Current));
+        }
+
+        /// <summary>
+        /// Holds up the player's own message and keeps it up.
+        ///
+        /// Re-showing costs a text relayout, so it only happens when the message
+        /// changed or the bubble is not currently up -- this is called every frame.
+        /// </summary>
+        private void ShowCustomText()
+        {
+            string text = _settings.CustomTextForDisplay;
+            if (_pinnedText != text || !_view.BubbleVisible)
+            {
+                _view.ShowText(text);
+                _pinnedText = text;
+                _lastTipAt = Now;
+                SetMood(Mood.Talk, false);
+            }
+            // Never expires.
+            _bubbleHideAt = float.MaxValue;
+        }
+
+        /// <summary>
+        /// Hands the assistant back to its normal behaviour once the player clears
+        /// their message.
+        /// </summary>
+        private void ReleaseCustomText()
+        {
+            _pinnedText = null;
+            _view.SetBubbleVisible(false);
+            SetMood(Mood.Idle, false);
+            _bubbleHideAt = 0f;
+            _nextAutoTipAt = Now + EventTipDelay;
         }
 
         private void ShowFromPool(string pool)
@@ -391,6 +434,14 @@ namespace ClippyAssistant
 
         public void DismissBubble()
         {
+            if (_settings.HasCustomText)
+            {
+                // "Got it" cannot dismiss the player's own message -- the whole
+                // point of pinning one is that it stays put.
+                ShowCustomText();
+                return;
+            }
+
             _view.SetBubbleVisible(false);
             _nextAutoTipAt = Now + _settings.TipInterval;
             if (!_moodIsOneShot)
@@ -558,6 +609,19 @@ namespace ClippyAssistant
 
         private void UpdateTipSchedule()
         {
+            // A pinned message replaces the whole tip schedule: nothing is queued,
+            // nothing expires, nothing talks over it.
+            if (_settings.HasCustomText)
+            {
+                ShowCustomText();
+                return;
+            }
+            if (_pinnedText != null)
+            {
+                ReleaseCustomText();
+                return;
+            }
+
             // An event tip that has waited out its delay wins over the idle timer.
             if (_queuedPool != null && Now >= _queuedAt)
             {
