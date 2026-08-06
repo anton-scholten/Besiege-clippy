@@ -15,6 +15,12 @@ Would you like help with that?
 
 ## Install
 
+**Requires [UI Factory](https://steamcommunity.com/sharedfiles/filedetails/?id=2913469777)**
+(Workshop item `2913469777`). The assistant's window, buttons, toggles, selector
+and sliders *are* Besiege's — instantiated from the prefab bundle that mod ships.
+Subscribe to it first; the installer warns if it's missing. Without it this mod's
+code won't compile and the assistant won't appear, but the game is unaffected.
+
 ```sh
 ./tools/install.sh              # symlink into Besiege_Data/Mods (best for editing)
 ./tools/install.sh --copy       # copy instead
@@ -121,37 +127,63 @@ redrawing 160 frames by hand. It also emits the bubble skin, the mod icons and t
 
 ```
 ClippyAssistant/                  the folder Besiege loads
-  Mod.xml                         manifest: script assembly, keys, icon resources
-  ClippyAssistantScripts/*.cs     mod code, compiled by Besiege at load time
+  Mod.xml                         manifest: assembly, keys, icon resources
+  ClippyAssistantScripts.dll      built by tools/build.sh (not in git)
+  ClippyAssistantScripts/*.cs     mod source
+    UIFactory.cs                  the only file that talks to UI Factory 3
+    AssistantView.cs              character, speech bubble, options window
   Characters/clippy/              default character pack (art + character.txt)
   Tips/*.txt                      tip content
   Resources/                      mod list icon and workshop thumbnail
-tools/                            art generator, install script
+tools/build.sh                    compiles the mod with Besiege's own compiler
+tools/                            art generator, agent fetcher, install script
 docs/MODDING-NOTES.md             notes on the Besiege modding API used here
 ```
 
 Two decisions worth knowing about:
 
-**It ships as source, not a DLL.** Besiege's mod loader supports `ScriptAssembly`,
-where the game compiles the mod's `.cs` files itself at load time. That removes
-the need for a C# toolchain to build or modify this mod — a text editor is enough.
+**It builds with no C# toolchain, but it does build.** `tools/build.sh` compiles
+the sources by hosting the game's own `libmono.so` and calling into its `mcs.dll`
+— the same compiler Besiege uses for `ScriptAssembly` mods, driven from the
+command line. `tools/install.sh` runs it for you, so installing is one step.
 
-The catch: that compiler is ancient and fragile, and a bad enough failure kills
-the game during startup rather than reporting an error. So **run
-`./tools/verify-build.sh` after editing any `.cs` file.** It compiles the mod with
-Besiege's *own* compiler offline (by hosting the game's `libmono.so` and calling
-into its `mcs.dll`), reproducing those failures on the command line in a second
-instead of via a game launch. Two constructs to avoid are documented in
-[docs/MODDING-NOTES.md](docs/MODDING-NOTES.md): **`enum` declarations crash it
+It *was* a `ScriptAssembly`, where the game compiles the `.cs` files itself at
+load time and no build step exists at all. That had to go when the UI moved onto
+UI Factory: a ScriptAssembly cannot reference another mod, which cost a
+`The type or namespace name 'UI' does not exist` to find out. The
+[notes](docs/MODDING-NOTES.md) have the details, including the surprise that a
+ScriptAssembly is compiled *once, ever*, and the cached build reused forever
+after — so if you go back to that route, know that editing the sources does
+nothing until `Besiege_Data/Mods/.CompiledAssemblies` is cleared.
+
+**Run `./tools/verify-build.sh` after editing any `.cs` file.** That compiler is
+ancient and fragile, and a bad enough failure kills the game on startup rather
+than reporting an error. The script reproduces those failures on the command line
+in a second instead of via a game launch. Two constructs to avoid are documented
+in [docs/MODDING-NOTES.md](docs/MODDING-NOTES.md): **`enum` declarations crash it
 outright**, and so does naming a member after its own type.
 
-**It borrows Besiege's own UI style rather than inventing one.** The font is the
-game's (`Berlin Sans FB Demi Bold`), labels are capitalised the way Besiege
-capitalises its menus, and buttons use the game's own `ScaleOnMouseOverUI` and
-`SoundOnClickUI` components — copied off real game buttons with the documented
-`ModUtility.CopyComponent`, so they carry Besiege's exact hover scale, press dip
-and click sound. Nothing is bundled or guessed; it is all read from the running
-game, and every use falls back gracefully if a future update moves it.
+**The interface is Besiege's, not an imitation of it.** Every widget — the window
+frame, its draggable title bar and close button, the buttons, the toggles, the
+`< value >` selector, the sliders — is instantiated from
+[UI Factory 3](https://gitlab.com/dagriefaa/ui-factory-3)'s prefab bundle, which
+is Besiege's own UI exported from Unity. They arrive carrying the game's font,
+colours, blur and hover/press animations, so this mod sets no colours and picks
+no sprites. Only the character is drawn by this mod, because only the character
+belongs to it.
+
+Earlier versions reproduced the style by hand and it never quite landed — the
+panel was the wrong shade and not transparent enough. That wasn't for lack of
+trying: Besiege's UI materials live behind `SelectorMaterials`, whose constructor
+takes a type from the blacklisted `InternalModding` namespace, so a mod cannot
+read the real colours at all. Borrowing the actual prefabs is the only way to
+match them.
+
+Depending on another mod means the assembly has to be built ahead of time rather
+than compiled by the game at load — every UI Factory dependent on the Workshop
+does the same, and `docs/MODDING-NOTES.md` explains why the alternative doesn't
+work. `tools/build.sh` handles it, and still needs no C# toolchain: it drives
+Besiege's own compiler.
 
 **The overlay is uGUI, not `OnGUI`.** Besiege's own HUD and menus are Screen Space
 Overlay canvases, and Unity draws those on top of all IMGUI output — an `OnGUI`
@@ -181,7 +213,13 @@ way and all written up in [docs/MODDING-NOTES.md](docs/MODDING-NOTES.md):
 
 Also verified: every Unity and `Modding` API member used exists in the game's
 assemblies; no blacklisted namespace is referenced; the character pack's sheet
-geometry, all 14 tip pools, and `Mod.xml` all parse.
+geometry, all 14 tip pools, and `Mod.xml` all parse. The built assembly has also
+been loaded the way Besiege loads it — `Assembly.LoadFrom` then `GetTypes()` —
+both with UI Factory present (28 types, one entry point, the UI Factory types
+bind) and without it (a clean `ReflectionTypeLoadException`, which is the mod
+declining to load rather than anything worse). The UI Factory prefab,
+sprite and component names used here were read out of the shipped asset bundle
+and the compiled `Besiege.UI` assemblies rather than taken from documentation.
 
 **Runtime behaviour has not been confirmed yet** — compiling is not the same as
 working. Errors at runtime appear in `Player.log` and in the in-game console with

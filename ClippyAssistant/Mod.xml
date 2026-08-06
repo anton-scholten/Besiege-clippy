@@ -8,14 +8,16 @@
 	<Description>
 An ever-present office assistant that offers Besiege tips on the main menu, in the
 builder and during simulation. Character art is swappable.
+
+REQUIRES the UI Factory mod (Workshop item 2913469777), which supplies Besiege's
+own interface widgets. The mod loader has no way to declare that dependency, so
+without UI Factory installed and enabled this mod's code will not compile and the
+assistant simply will not appear -- the game itself is unaffected.
 	</Description>
 
 	<Icon name="clippy-icon" />
 	<WorkshopThumbnail name="clippy-thumb" />
 
-	<!-- Turn this on while developing: it re-compiles the script assembly every
-	     launch instead of using the cached build, and reports XML problems in more
-	     detail. It must be off to upload to the Workshop. -->
 	<Debug>false</Debug>
 
 	<!-- The assistant is local UI only. It never touches the machine, the level or
@@ -34,13 +36,17 @@ builder and during simulation. Character art is swappable.
 
 	<LoadOrder>0</LoadOrder>
 
-	<!-- Custom code. This is a ScriptAssembly: the .cs files in the named folder
-	     are compiled by Besiege itself at load time, so no external C# toolchain is
-	     needed to build or edit the mod. Compiled output is cached in
-	     Besiege_Data/Mods/.CompiledAssemblies and rebuilt when Version changes
-	     (or on every launch while Debug is true). -->
+	<!-- Custom code, built ahead of time by tools/build.sh from the .cs files in
+	     ClippyAssistantScripts/ (which are shipped alongside it, as the source).
+
+	     This is deliberately NOT a ScriptAssembly. That would have the game
+	     compile the sources at mod-load time, against the assemblies loaded at
+	     that moment, and UI Factory's are not among them, so every reference to
+	     Besiege.UI fails to resolve. A pre-built assembly binds those references
+	     lazily, when the type is first used, by which point UI Factory is loaded.
+	     Every UI Factory dependent on the Workshop ships a .dll for this reason. -->
 	<Assemblies>
-		<ScriptAssembly path="ClippyAssistantScripts/" />
+		<Assembly path="ClippyAssistantScripts.dll" />
 	</Assemblies>
 
 	<!-- Rebindable in Besiege's own controls screen. Ctrl+J and Ctrl+L are both

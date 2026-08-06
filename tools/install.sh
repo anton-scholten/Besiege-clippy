@@ -71,6 +71,45 @@ for arg in "$@"; do
 done
 set -- "${ARGS[@]+"${ARGS[@]}"}"
 
+# The mod ships a pre-built assembly (see Mod.xml), so building is part of
+# installing, and has to happen before --copy takes a snapshot of the folder.
+# build.sh uses Besiege's own compiler -- no C# toolchain needed -- and refuses
+# to continue if UI Factory is missing, which is the dependency it resolves.
+if [[ "${1:-}" != "--uninstall" ]]; then
+    if ! BESIEGE_DIR="$BESIEGE" "$REPO_DIR/tools/build.sh"; then
+        cat >&2 <<'EOF'
+
+The mod's assembly could not be built, so nothing was installed.
+Fix the error above and re-run this script.
+EOF
+        exit 1
+    fi
+
+    # Check the manifest before installing anything. A malformed Mod.xml does not
+    # produce an error in game: the mod simply never appears in the list, which is
+    # indistinguishable from not having installed it. (The easy way to get there
+    # is a "--" inside an XML comment, which XML does not allow.)
+    if command -v python3 >/dev/null 2>&1; then
+        if ! python3 - "$SRC" <<'PY'
+import os, sys, xml.dom.minidom
+src = sys.argv[1]
+try:
+    root = xml.dom.minidom.parse(os.path.join(src, "Mod.xml")).documentElement
+except Exception as e:
+    sys.exit("Mod.xml is not valid XML: %s" % e)
+missing = [a.getAttribute("path") for a in root.getElementsByTagName("Assembly")
+           if not os.path.exists(os.path.join(src, a.getAttribute("path")))]
+if missing:
+    sys.exit("Mod.xml lists assemblies that are not there: %s" % ", ".join(missing))
+PY
+        then
+            echo "Refusing to install: the manifest is broken (see above)." >&2
+            exit 1
+        fi
+    fi
+    echo
+fi
+
 case "${1:-}" in
     --uninstall)
         FETCH_AGENTS=0
@@ -83,6 +122,7 @@ case "${1:-}" in
         else
             echo "Nothing installed at $DEST"
         fi
+        find "$MODS/.CompiledAssemblies" -name '*_ClippyAssistantScripts.dll' -delete 2>/dev/null || true
         exit 0
         ;;
     --copy)
@@ -102,6 +142,11 @@ case "${1:-}" in
         exit 1
         ;;
 esac
+
+# Left over from when this mod was a ScriptAssembly: Besiege caches those builds
+# and reuses them forever. Nothing reads it now, but leaving a stale copy around
+# is just something to trip over later.
+find "$MODS/.CompiledAssemblies" -name '*_ClippyAssistantScripts.dll' -delete 2>/dev/null || true
 
 if [[ $FETCH_AGENTS -eq 1 ]]; then
     echo

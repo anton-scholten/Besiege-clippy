@@ -12,6 +12,11 @@ typedef int (*jit_exec_t)(void *, void *, int, char **);
 typedef void (*jit_cleanup_t)(void *);
 
 int main(int argc, char **argv) {
+    /* See the same call in besiegecc.c: Mono's System.Console initializer blows
+       up on a modern terminfo entry when stderr is a TTY, and anything run here
+       writes to the console. Only reproduces in a real terminal. */
+    setenv("TERM", "dumb", 1);
+
     const char *libmono = getenv("LIBMONO");
     const char *managed = getenv("MANAGED");
     const char *etcdir  = getenv("MONOETC");

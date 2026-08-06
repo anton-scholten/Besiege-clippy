@@ -54,6 +54,14 @@ namespace ClippyAssistant
         {
             get
             {
+                // UIFactory already resolved Besiege's UI font from the running game
+                // and hands it out as a dynamic font asset; prefer it, since it is
+                // the same font the prefabs are drawn with.
+                Font factoryFont = UIF.Font;
+                if (factoryFont != null)
+                {
+                    return factoryFont;
+                }
                 if (!_resolved)
                 {
                     Resolve(null);
@@ -74,6 +82,11 @@ namespace ClippyAssistant
         {
             get
             {
+                Font factoryFont = UIF.Font;
+                if (factoryFont != null)
+                {
+                    return factoryFont;
+                }
                 if (!_resolved)
                 {
                     Resolve(null);

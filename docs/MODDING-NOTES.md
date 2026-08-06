@@ -36,14 +36,104 @@ Two ways to ship code, both under `<Assemblies>`:
 
 `ScriptAssembly` is barely mentioned in the documentation — the exact element name
 came out of the `createassembly` command's own template string inside
-`Assembly-CSharp.dll`. It compiles every `*.cs` in the named folder, caches the
-result in `Besiege_Data/Mods/.CompiledAssemblies`, and rebuilds when the manifest's
-`Version` changes (or every launch, if `<Debug>true</Debug>`).
+`Assembly-CSharp.dll`. It compiles every `*.cs` in the named folder and caches the
+result in `Besiege_Data/Mods/.CompiledAssemblies`.
 
-This mod uses `ScriptAssembly`, so no external C# toolchain is needed. The
-compiler is old — write C# 4-compatible code. No interpolated strings, no `?.`,
-no `nameof`, no expression-bodied members. Passing optional arguments explicitly
-rather than relying on defaults is cheap insurance.
+### The cache is absolute: a ScriptAssembly is compiled once, ever
+
+`InternalModding.Assemblies.AssemblyCompiler.ResolveScriptAssembly` begins:
+
+```csharp
+string path = ModPaths.GetAssemblyPath(container, dir.Name);
+if (File.Exists(path)) return path;      // <-- no timestamp check, no hashing
+```
+
+There is no comparison against the source files. Once that `.dll` exists the
+compiler is never invoked again, so **editing the `.cs` files has no effect at
+all** — the game keeps running the build from whenever you first loaded the mod.
+This is a nasty one to diagnose, because the symptom is a mod that silently
+ignores every change you make and it looks exactly like a bug in your own code.
+
+Two ways out, both in use here:
+
+- `<Debug>true</Debug>` — `InternalModding.Loading.Maintenance` logs
+  *"Treating &lt;name&gt; as version change because Debug is enabled"* and calls
+  `RemoveCompiledAssemblies` at startup. This is the intended development switch.
+- Bumping `<Version>` — the same maintenance pass treats it as a version change.
+  This is what invalidates *players'* caches, so a release must bump it.
+
+`tools/install.sh` also deletes the cached `.dll` directly, so an install can
+never be a no-op.
+
+### A ScriptAssembly cannot reference another mod
+
+The rest of that method builds the reference list like this:
+
+```csharp
+parameters.ReferencedAssemblies.AddRange(
+    AppDomain.CurrentDomain.GetAssemblies()
+        .Where(a => !string.IsNullOrEmpty(a.Location))
+        .Select(a => a.Location).ToArray());
+```
+
+Reading that, it looks like a ScriptAssembly could reference any mod already
+loaded — and a mod with `<LoadInTitleScreen />` always is. **It does not work.**
+Tried it against UI Factory, and got:
+
+```
+error 234: The type or namespace name `UI' does not exist in the namespace
+`Besiege'. Are you missing an assembly reference?
+```
+
+even with UI Factory installed, enabled, and title-screen loaded. The compile
+happens inside `AssemblyLoader.LoadMod` → `AssemblyInfo.Resolve()`, in a pass
+where other mods' assemblies are not yet in the AppDomain. Whatever the exact
+ordering, the empirical answer is that this route is not available.
+
+Corroboration: of the eight mods on this machine that reference `Besiege.UI`,
+**all eight ship a pre-compiled `.dll`.** Not one uses a ScriptAssembly. If you
+depend on another mod, ship a built assembly — its references bind lazily, when
+a type is first touched, by which time the dependency is loaded.
+
+The failure mode when the dependency is genuinely missing is clean either way:
+a compile error for a ScriptAssembly, a `ReflectionTypeLoadException` at load
+for a pre-built one. The mod does not load; the game is unaffected.
+
+### Hosting the game's Mono: unset TERM first
+
+`tools/besiegecc.c` and `tools/monohost.c` embed Besiege's `libmono.so` to run
+its compiler and test code offline. If anything they run touches
+`System.Console` — and the compiler does, since it writes diagnostics — Mono's
+console initializer builds a terminfo-backed driver whenever stderr is a TTY.
+The runtime Unity 5.4 shipped cannot parse a modern terminfo entry, and throws:
+
+```
+System.TypeInitializationException (initialising System.Console):
+An exception was thrown by the type initializer for System.Console
+```
+
+The trap is that it **only happens in a real terminal**. `TERM=xterm-256color`
+fails; `xterm`, `dumb` and unset all work, and redirecting the output to a file
+or a pipe makes it disappear entirely — so it looks like it works everywhere
+until someone runs it in their own shell. Both hosts now call
+`setenv("TERM", "dumb", 1)` before `mono_jit_init_version`.
+
+Related: when reporting a managed exception from an embedded host, read the
+`message` / `inner_exception` / `type_name` fields directly with
+`mono_class_get_field_from_name` + `mono_field_get_value_object` rather than
+calling `ToString()`. A failed type initializer leaves the runtime unable to run
+more managed code, so `mono_object_to_string` fails too and takes the diagnostic
+with it. Field reads execute nothing and still work. Note that the fields live on
+`System.Exception`, so walk up with `mono_class_get_parent` — unlike its managed
+counterpart, `mono_class_get_field_from_name` does not search base classes.
+
+### The compiler is old
+
+Write C# 4-compatible code. No interpolated strings, no `?.`, no `nameof`, no
+expression-bodied members. Passing optional arguments explicitly rather than
+relying on defaults is cheap insurance. This holds whether the game compiles the
+sources or you do — `tools/build.sh` drives the game's own `mcs.dll` offline, so
+the dialect is identical.
 
 ## The blacklist
 
@@ -294,10 +384,13 @@ Consequences for a mod that wants a mapper-styled window of its own:
   blacklisted for mods, so those materials are only reachable from inside a custom
   mapper selector.
 
-So a standalone panel has to reproduce the *look* rather than reuse the
-machinery: dark slab, capitalised label on the left, control on the right, pale
-fill for active toggles and slider fills. This mod keeps that palette in the
-character pack (`panel_*` keys) so it stays skinnable.
+So a standalone panel cannot reuse the machinery, and — because the materials are
+unreachable — cannot sample the real colours either. Reproducing the look by hand
+gets you close and no closer; this mod tried that first, and the result was a
+panel of the wrong shade that was never as transparent as the game's.
+
+The way out is UI Factory 3 (below), which ships those same widgets as ordinary
+uGUI prefabs with the colours already baked in.
 
 ## Matching Besiege's UI style
 
@@ -350,19 +443,64 @@ broken mod.
 
 ## UI Factory 3
 
-[UI Factory 3](https://gitlab.com/dagriefaa/ui-factory-3) is a separate mod that
-several popular Besiege mods depend on. It ships an asset bundle of
-Besiege-styled uGUI prefabs plus a JSON serialiser (`Besiege.UI`,
-`Besiege.UI.Serialization`) that rebuilds UI hierarchies at runtime, with prefabs
-authored in the Unity Editor.
+[UI Factory 3](https://gitlab.com/dagriefaa/ui-factory-3) (Workshop item
+`2913469777`) ships an asset bundle of Besiege's own uGUI prefabs, plus a JSON
+serialiser and an in-game editor. **This mod's interface is built from those
+prefabs.** Reproducing the look by hand does not work: the colours and sprites
+are not reachable (see the block mapper section above), so a hand-drawn panel is
+always an approximation, and it looked like one.
 
-This mod does not use it. Depending on it would mean Clippy requires UIF3 to be
-installed and load-ordered, and its documented API is mostly serialisation
-plumbing — the value is the prefab bundle and the editor workflow, neither of
-which helps when the requirement is just "use the game's font and button feel".
-Taking those directly from the running game keeps the mod self-contained.
+Depending on it means shipping a pre-compiled assembly rather than a
+ScriptAssembly — see above. `tools/build.sh` does that with Besiege's own
+compiler, so no C# toolchain is needed even so.
 
-It is a reasonable choice for a mod with a large, visually authored UI.
+### What it gives you
+
+Register nothing; just instantiate. The package name is `"UIFactory3"`:
+
+```csharp
+GameObject window = Besiege.UI.Make.Prefab("UIFactory3", "Window", parent);
+Sprite triangle   = Besiege.UI.Make.Sprite("UIFactory3", "Triangle");
+Font besiegeFont  = Besiege.UI.Make.Font;      // the game's "GOST Common"
+```
+
+Prefabs, as registered in `Mod.OnAllResourcesLoaded` (note the names do not all
+match the `.prefab` filenames):
+
+| Prefab name | What it is | Default size |
+| --- | --- | --- |
+| `Window` | Frame + blur + draggable `TopBar` (title, close button) + scroll view | 300×400, bar 50 |
+| `Panel` | Plain Besiege-styled `Image` | 100×100 |
+| `Text` | `Text` + `LetterSpacing` + `Translator` | 160×30 |
+| `Text Button` | `Button` + `ScaleAnimation` + label | 167×38 |
+| `Text Toggle` | `Toggle` + full-area checkmark + label | 167×38 |
+| `Options` | The mapper-style `< value >` selector | 250×38 |
+| `Slider` | `Slider` + handle | 200×32 |
+| `Blur`, `Mask`, `Icon`, `Input Field`, `Scroll View`, dropdowns, tooltips | | |
+
+Sprites in the bundle: `Triangle`, `Square`, `Chevron`, `Knob`, `NMSliderKnob`,
+`UIMask`, `Pivot`, `UISprite`, `InputFieldBackground`.
+
+`Besiege.UI.Consts` carries the real palette, e.g.
+`C_BG_BLACK = (0.03, 0.03, 0.044, 0.2)` — near-black at 20% alpha, which is why
+a hand-mixed panel never looked transparent enough.
+
+### Things worth knowing
+
+- **`Make.Prefab` throws if resources are not loaded.** Gate construction on
+  `Make.OnReady(package, action)`.
+- **`Option.onValueChanged` is `UnityEvent<int>`**, not `<string>`, despite
+  `Option.Value` being a string. It reports the index.
+- **Text on prefabs carries a `Translator`**, which rewrites the text when the
+  language changes. Remove it from any label you set yourself.
+- **`Make.ScreenCanvas` is recreated on every scene change.** A persistent
+  overlay needs its own `DontDestroyOnLoad` canvas; UIF3 prefabs parent into it
+  fine.
+- **Match the canvas scaler**: UIF3 authors against 1920×1080 with
+  `matchWidthOrHeight = 1`. Anything else renders the game's widgets at the
+  wrong size next to the game's own.
+- The `Window` prefab's scroll view can be deleted if the window is sized to its
+  contents; its `TopBar` keeps working, drag included.
 
 ## Things that bit, or nearly did
 

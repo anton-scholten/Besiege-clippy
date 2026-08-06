@@ -1,6 +1,10 @@
 __pycache__/
 *.pyc
 
+# Built by tools/build.sh from ClippyAssistantScripts/*.cs, which are the source
+# of record. tools/install.sh builds it as part of installing.
+ClippyAssistant/ClippyAssistantScripts.dll
+
 # Downloaded clippy.js agents (Microsoft Office Assistant artwork and sounds).
 # Fetched locally by tools/fetch_agents.py; not redistributed with this mod.
 ClippyAssistant/Characters/*/agent.js

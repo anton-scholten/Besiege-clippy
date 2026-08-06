@@ -63,7 +63,10 @@ namespace ClippyAssistant
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = ReferenceResolution;
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
+            // Match on height, exactly as UIFactory scales its own canvas. Its
+            // prefabs are authored against 1920x1080, so any other match would
+            // render Besiege's own widgets at the wrong size next to the game's.
+            scaler.matchWidthOrHeight = 1f;
 
             host.AddComponent<GraphicRaycaster>();
             return canvas;

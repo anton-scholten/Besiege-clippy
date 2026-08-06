@@ -1,0 +1,217 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ClippyAssistant
+{
+    /// <summary>
+    /// Thin wrapper over UI Factory 3 (https://gitlab.com/dagriefaa/ui-factory-3).
+    ///
+    /// UIFactory ships Besiege's real UI as Unity prefabs -- the window frame, the
+    /// buttons, the toggles, the mapper-style selector, the slider -- along with the
+    /// game's font and its hover/press animations. Instantiating those is the only
+    /// way to look exactly like Besiege without guessing at colours and sprites,
+    /// which is what the hand-drawn skin in earlier versions of this mod was doing.
+    ///
+    /// Every call is funnelled through here so that one file knows the package name
+    /// and the prefab names, and so a failure surfaces as a log line rather than an
+    /// exception thrown halfway through building a panel.
+    /// </summary>
+    public static class UIF
+    {
+        /// <summary>The name UIFactory registers its own prefabs under.</summary>
+        public const string Package = "UIFactory3";
+
+        // Prefab names, as registered by UIFactory's Mod.OnAllResourcesLoaded.
+        public const string PanelPrefab = "Panel";
+        public const string WindowPrefab = "Window";
+        public const string TextPrefab = "Text";
+        public const string ButtonPrefab = "Text Button";
+        public const string TogglePrefab = "Text Toggle";
+        public const string SliderPrefab = "Slider";
+        public const string OptionPrefab = "Options";
+        public const string BlurPrefab = "Blur";
+
+        /// <summary>
+        /// Instantiates one of UIFactory's prefabs. Returns null (and says why) if
+        /// UIFactory is not ready, rather than throwing into the caller.
+        /// </summary>
+        public static GameObject Spawn(string prefab, Transform parent)
+        {
+            try
+            {
+                return Besiege.UI.Make.Prefab(Package, prefab, parent);
+            }
+            catch (Exception e)
+            {
+                Log.Warn("UIFactory could not supply prefab '" + prefab + "': " + e.Message);
+                return null;
+            }
+        }
+
+        /// <summary>A sprite from UIFactory's registry, e.g. the tooltip triangle.</summary>
+        public static Sprite Sprite(string name)
+        {
+            try
+            {
+                return Besiege.UI.Make.Sprite(Package, name);
+            }
+            catch (Exception e)
+            {
+                Log.Warn("UIFactory could not supply sprite '" + name + "': " + e.Message);
+                return null;
+            }
+        }
+
+        /// <summary>Besiege's own UI font, as UIFactory resolved it from the game.</summary>
+        public static Font Font
+        {
+            get
+            {
+                try
+                {
+                    return Besiege.UI.Make.Font;
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>
+        /// True once UIFactory has loaded its asset bundle. Building UI before this
+        /// throws inside UIFactory, so the assistant waits for it.
+        /// </summary>
+        public static bool Ready
+        {
+            get
+            {
+                try
+                {
+                    return Besiege.UI.Make.Instance != null && Modding.ModResource.AllResourcesLoaded;
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Runs <paramref name="action"/> as soon as UIFactory's resources exist.
+        /// Falls back to running it immediately if the callback cannot be registered,
+        /// which is better than never showing the assistant at all.
+        /// </summary>
+        public static void WhenReady(Action action)
+        {
+            if (action == null)
+            {
+                return;
+            }
+            try
+            {
+                Besiege.UI.Make.OnReady(Package, action);
+            }
+            catch (Exception e)
+            {
+                Log.Warn("UIFactory readiness callback failed (" + e.Message + "); building now.");
+                action();
+            }
+        }
+
+        // -- small helpers shared by the view ----------------------------------------
+
+        public static RectTransform Rect(GameObject go)
+        {
+            return go == null ? null : go.transform as RectTransform;
+        }
+
+        /// <summary>Makes a child fill its parent, inset by the given padding.</summary>
+        public static void Stretch(RectTransform rect, float horizontal, float vertical)
+        {
+            if (rect == null)
+            {
+                return;
+            }
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.offsetMin = new Vector2(horizontal, vertical);
+            rect.offsetMax = new Vector2(-horizontal, -vertical);
+        }
+
+        /// <summary>Anchors a control across a horizontal fraction of its row.</summary>
+        public static void Span(RectTransform rect, float minX, float maxX)
+        {
+            if (rect == null)
+            {
+                return;
+            }
+            rect.anchorMin = new Vector2(minX, 0f);
+            rect.anchorMax = new Vector2(maxX, 1f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
+        public static void SetSize(RectTransform rect, float width, float height)
+        {
+            if (rect != null)
+            {
+                rect.sizeDelta = new Vector2(width, height);
+            }
+        }
+
+        /// <summary>
+        /// Sets the caption on a UIFactory prefab. Their text lives on a child, and
+        /// carries a Translator that would overwrite whatever we assign the next time
+        /// the language changes -- so that gets removed for text we own.
+        /// </summary>
+        public static Text Caption(GameObject go, string text, int fontSize, TextAnchor alignment)
+        {
+            if (go == null)
+            {
+                return null;
+            }
+            Text label = go.GetComponentInChildren<Text>(true);
+            if (label == null)
+            {
+                return null;
+            }
+
+            Besiege.UI.Behaviours.Translator translator =
+                label.GetComponent<Besiege.UI.Behaviours.Translator>();
+            if (translator != null)
+            {
+                UnityEngine.Object.Destroy(translator);
+            }
+
+            label.text = text;
+            if (fontSize > 0)
+            {
+                label.fontSize = fontSize;
+                label.resizeTextForBestFit = false;
+            }
+            label.alignment = alignment;
+            return label;
+        }
+
+        /// <summary>Wires a UIFactory button prefab to a plain callback.</summary>
+        public static Button OnClick(GameObject go, Action handler)
+        {
+            if (go == null)
+            {
+                return null;
+            }
+            Button button = go.GetComponent<Button>();
+            if (button == null || handler == null)
+            {
+                return button;
+            }
+            Action captured = handler;
+            button.onClick.AddListener(delegate { captured(); });
+            return button;
+        }
+    }
+}

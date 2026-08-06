@@ -8,19 +8,35 @@ namespace ClippyAssistant
 {
     /// <summary>
     /// Everything visual: the character sprite, the speech bubble and the options
-    /// panel. Owns no behaviour of its own -- the controller tells it what to show
+    /// window. Owns no behaviour of its own -- the controller tells it what to show
     /// and subscribes to the callbacks below.
+    ///
+    /// The chrome is built out of UI Factory 3's prefabs, which are Besiege's own UI
+    /// exported from Unity: the window frame, the top bar with its drag handle and
+    /// close button, the buttons, the toggles, the mapper-style selector and the
+    /// slider. They arrive already carrying the game's font, colours, blur and
+    /// hover/press animations, so nothing here sets a colour or picks a sprite.
+    /// Only the character itself is drawn by this mod, because only the character
+    /// belongs to it.
     /// </summary>
     public class AssistantView
     {
         // Layout constants, in canvas reference pixels (1920x1080).
-        private const float BubbleWidth = 420f;
-        private const float BubblePadding = 26f;
-        private const float ButtonRowHeight = 46f;
-        private const float ButtonGap = 8f;
-        private const float TailSize = 34f;
-        private const int TipFontSize = 24;
-        private const int ButtonFontSize = 20;
+        private const float BubbleWidth = 430f;
+        private const float BubblePadding = 22f;
+        private const float ButtonRowHeight = 38f;
+        private const float ButtonGap = 10f;
+        private const float TailSize = 26f;
+        private const int TipFontSize = 21;
+        private const int ButtonFontSize = 18;
+
+        private const float WindowWidth = 470f;
+        private const float WindowPadding = 16f;
+        private const float TopBarHeight = 50f;
+        private const float RowHeight = 38f;
+        private const float RowGap = 6f;
+        private const float LabelFraction = 0.44f;
+        private const int TitleFontSize = 22;
 
         // -- callbacks ---------------------------------------------------------------
 
@@ -49,36 +65,34 @@ namespace ClippyAssistant
         private RawImage[] _overlays = new RawImage[0];
 
         private RectTransform _bubble;
-        private Image _bubbleImage;
         private Text _bubbleText;
         private RectTransform _tail;
-        private Image _tailImage;
         private RectTransform _buttonRow;
 
-        private RectTransform _panel;
-        private Image _panelImage;
-        private Image _menusToggle;
-        private Image _builderToggle;
-        private Image _simulationToggle;
-        private Image _autoTipsToggle;
+        private RectTransform _window;
+        private RectTransform _content;
+        private Toggle _menusToggle;
+        private Toggle _builderToggle;
+        private Toggle _simulationToggle;
+        private Toggle _autoTipsToggle;
+        private Toggle _soundToggle;
         private UnityEngine.UI.Slider _intervalSlider;
         private UnityEngine.UI.Slider _sizeSlider;
         private UnityEngine.UI.Slider _volumeSlider;
-        private Image _soundToggle;
         private Text _volumeLabel;
-        private Text _characterLabel;
         private Text _intervalLabel;
         private Text _sizeLabel;
+        private Besiege.UI.Bridge.Option _characterOption;
         private bool _refreshing;
 
-        private Sprite _bubbleSprite;
-        private Sprite _buttonSprite;
-        private Sprite _buttonHoverSprite;
-        private Sprite _panelSprite;
-        private Sprite _tailSprite;
-
-        private AssistantSettings _settings;
+        private readonly AssistantSettings _settings;
         private List<string> _installedCharacters = new List<string>();
+
+        // Build() is deferred until UIFactory's asset bundle has loaded. This counts
+        // build requests so a pending callback from a superseded Build() is dropped
+        // rather than constructing a second assistant on top of the first.
+        private int _buildGeneration;
+        private bool _panelWanted;
 
         public bool BubbleVisible { get; private set; }
         public bool PanelVisible { get; private set; }
@@ -100,21 +114,41 @@ namespace ClippyAssistant
                 return;
             }
 
-            _bubbleSprite = UIBuilder.CreateSlicedSprite(_pack.Bubble, _pack.BubbleBorder);
-            _buttonSprite = UIBuilder.CreateSlicedSprite(_pack.Button, _pack.ButtonBorder);
-            _buttonHoverSprite = UIBuilder.CreateSlicedSprite(_pack.ButtonHover, _pack.ButtonBorder);
-            _panelSprite = UIBuilder.CreateSlicedSprite(_pack.Panel, _pack.PanelBorder);
-            _tailSprite = UIBuilder.CreateSprite(_pack.Tail);
+            _buildGeneration++;
+            int generation = _buildGeneration;
+            UIF.WhenReady(delegate
+            {
+                if (generation == _buildGeneration)
+                {
+                    BuildNow();
+                }
+            });
+        }
 
-            _root = UIBuilder.CreateRect("Assistant", _host.transform);
-            UIBuilder.SetSize(_root, 0f, 0f);
+        private void BuildNow()
+        {
+            try
+            {
+                _root = UIBuilder.CreateRect("Assistant", _host.transform);
+                UIBuilder.SetSize(_root, 0f, 0f);
 
-            BuildCharacter();
-            BuildBubble();
+                BuildCharacter();
+                BuildBubble();
 
-            ApplyAnchor();
-            ApplyScale();
-            SetBubbleVisible(false);
+                ApplyAnchor();
+                ApplyScale();
+                SetBubbleVisible(false);
+
+                if (_panelWanted)
+                {
+                    SetPanelVisible(true);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Error("Could not build the assistant UI: " + e);
+                Destroy();
+            }
         }
 
         private void BuildCharacter()
@@ -155,73 +189,112 @@ namespace ClippyAssistant
             };
         }
 
+        /// <summary>
+        /// The speech bubble: UIFactory's panel for the body, its tooltip triangle
+        /// for the tail, and its buttons along the bottom.
+        /// </summary>
         private void BuildBubble()
         {
-            _bubbleImage = UIBuilder.CreateImage("Bubble", _root, _bubbleSprite);
-            _bubble = _bubbleImage.rectTransform;
+            GameObject bubble = UIF.Spawn(UIF.PanelPrefab, _root);
+            if (bubble == null)
+            {
+                return;
+            }
+            bubble.name = "Bubble";
+            _bubble = UIF.Rect(bubble);
+            _bubble.anchorMin = _bubble.anchorMax = new Vector2(0.5f, 0.5f);
             UIBuilder.SetSize(_bubble, BubbleWidth, 120f);
 
-            _tailImage = UIBuilder.CreateImage("Tail", _bubble, _tailSprite);
-            _tail = _tailImage.rectTransform;
+            // The tail is the tooltip triangle Besiege points at whatever a tooltip
+            // is describing -- exactly the job it does here.
+            Image tail = new GameObject("Tail", typeof(RectTransform)).AddComponent<Image>();
+            tail.rectTransform.SetParent(_bubble, false);
+            tail.sprite = UIF.Sprite("Triangle");
+            tail.raycastTarget = false;
+            // An Image with no sprite draws an opaque white quad, which is worse
+            // than no tail at all -- so if the sprite is missing, draw nothing.
+            tail.enabled = tail.sprite != null;
+            Image bubbleImage = bubble.GetComponent<Image>();
+            if (bubbleImage != null)
+            {
+                tail.color = bubbleImage.color;
+            }
+            _tail = tail.rectTransform;
             UIBuilder.SetSize(_tail, TailSize, TailSize);
-            _tailImage.raycastTarget = false;
 
-            _bubbleText = UIBuilder.CreateText("Text", _bubble, TipFontSize, _pack.TextColour,
-                                               TextAnchor.UpperLeft, true);
-            _bubbleText.rectTransform.anchorMin = new Vector2(0f, 1f);
-            _bubbleText.rectTransform.anchorMax = new Vector2(0f, 1f);
-            _bubbleText.rectTransform.pivot = new Vector2(0f, 1f);
-            _bubbleText.rectTransform.anchoredPosition = new Vector2(BubblePadding, -BubblePadding);
-            UIBuilder.SetSize(_bubbleText.rectTransform, BubbleWidth - BubblePadding * 2f, 40f);
+            GameObject text = UIF.Spawn(UIF.TextPrefab, _bubble);
+            _bubbleText = UIF.Caption(text, string.Empty, TipFontSize, TextAnchor.UpperLeft);
+            if (_bubbleText != null)
+            {
+                _bubbleText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                _bubbleText.verticalOverflow = VerticalWrapMode.Overflow;
+                _bubbleText.supportRichText = true;
+                _bubbleText.raycastTarget = false;
+
+                RectTransform rect = _bubbleText.rectTransform;
+                rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+                rect.pivot = new Vector2(0f, 1f);
+                rect.anchoredPosition = new Vector2(BubblePadding, -BubblePadding);
+                UIBuilder.SetSize(rect, BubbleWidth - BubblePadding * 2f, 40f);
+            }
 
             _buttonRow = UIBuilder.CreateRect("Buttons", _bubble);
             _buttonRow.anchorMin = new Vector2(0f, 0f);
             _buttonRow.anchorMax = new Vector2(1f, 0f);
             _buttonRow.pivot = new Vector2(0.5f, 0f);
-            _buttonRow.offsetMin = new Vector2(BubblePadding, BubblePadding * 0.6f);
-            _buttonRow.offsetMax = new Vector2(-BubblePadding, BubblePadding * 0.6f + ButtonRowHeight);
+            _buttonRow.offsetMin = new Vector2(BubblePadding, BubblePadding * 0.65f);
+            _buttonRow.offsetMax = new Vector2(-BubblePadding, BubblePadding * 0.65f + ButtonRowHeight);
 
-            BuildBubbleButton("Options", "Options", 0f, 0.28f, delegate
+            BuildBubbleButton("Options", 0f, 0.32f, delegate
             {
                 if (OptionsClicked != null) { OptionsClicked(); }
             });
-            BuildBubbleButton("NextTip", "Next tip", 0.36f, 0.64f, delegate
+            BuildBubbleButton("Next tip", 0.36f, 0.68f, delegate
             {
                 if (NextTipClicked != null) { NextTipClicked(); }
             });
-            BuildBubbleButton("Dismiss", "Got it", 0.72f, 1f, delegate
+            BuildBubbleButton("Got it", 0.72f, 1f, delegate
             {
                 if (DismissClicked != null) { DismissClicked(); }
             });
         }
 
-        private void BuildBubbleButton(string name, string label, float minX, float maxX, Action onClick)
+        private void BuildBubbleButton(string label, float minX, float maxX, Action onClick)
         {
-            Button button = UIBuilder.CreateButton(name, _buttonRow, label, _buttonSprite,
-                _buttonHoverSprite, ButtonFontSize, _pack.TextColour, onClick);
-            RectTransform rect = button.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(minX, 0f);
-            rect.anchorMax = new Vector2(maxX, 1f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
+            GameObject button = UIF.Spawn(UIF.ButtonPrefab, _buttonRow);
+            if (button == null)
+            {
+                return;
+            }
+            button.name = label;
+            UIF.Caption(button, BesiegeSkin.Caption(label), ButtonFontSize, TextAnchor.MiddleCenter);
+            UIF.OnClick(button, onClick);
+
+            RectTransform rect = UIF.Rect(button);
+            UIF.Span(rect, minX, maxX);
             rect.offsetMin = new Vector2(ButtonGap * 0.5f, 0f);
             rect.offsetMax = new Vector2(-ButtonGap * 0.5f, 0f);
         }
 
         public void Destroy()
         {
+            _buildGeneration++;
             if (_root != null)
             {
                 UnityEngine.Object.Destroy(_root.gameObject);
             }
-            if (_panel != null)
+            if (_window != null)
             {
-                UnityEngine.Object.Destroy(_panel.gameObject);
+                UnityEngine.Object.Destroy(_window.gameObject);
             }
             _root = null;
-            _panel = null;
+            _window = null;
+            _content = null;
             _character = null;
             _overlays = new RawImage[0];
             _bubble = null;
+            _bubbleText = null;
+            _characterOption = null;
             BubbleVisible = false;
             PanelVisible = false;
         }
@@ -310,7 +383,7 @@ namespace ClippyAssistant
 
         public void ShowText(string text)
         {
-            if (_bubble == null)
+            if (_bubble == null || _bubbleText == null)
             {
                 return;
             }
@@ -322,7 +395,7 @@ namespace ClippyAssistant
             float textHeight = Mathf.Max(28f, _bubbleText.preferredHeight);
             UIBuilder.SetSize(_bubbleText.rectTransform, textWidth, textHeight);
 
-            float height = BubblePadding * 2f + textHeight + ButtonRowHeight + BubblePadding * 0.6f;
+            float height = BubblePadding * 2f + textHeight + ButtonRowHeight + BubblePadding * 0.65f;
             UIBuilder.SetSize(_bubble, BubbleWidth, height);
 
             LayoutBubble();
@@ -359,13 +432,18 @@ namespace ClippyAssistant
             _bubble.anchoredPosition = new Vector2(onLeft ? -offsetX : offsetX,
                                                    above ? offsetY : -offsetY);
 
+            if (_tail == null)
+            {
+                return;
+            }
+
             // Tail sits in the bubble corner nearest the character.
             _tail.anchorMin = _tail.anchorMax = new Vector2(onLeft ? 1f : 0f, above ? 0f : 1f);
             _tail.pivot = new Vector2(0.5f, 0.5f);
             _tail.anchoredPosition = new Vector2(onLeft ? -TailSize * 1.1f : TailSize * 1.1f,
-                                                 above ? TailSize * 0.30f : -TailSize * 0.30f);
-            // The tail art points down-left; mirror it to face the character.
-            _tail.localScale = new Vector3(onLeft ? -1f : 1f, above ? 1f : -1f, 1f);
+                                                 above ? TailSize * 0.35f : -TailSize * 0.35f);
+            // The triangle points down; flip it when the bubble sits below.
+            _tail.localScale = new Vector3(1f, above ? -1f : 1f, 1f);
         }
 
         // -- pointer handling --------------------------------------------------------
@@ -399,11 +477,15 @@ namespace ClippyAssistant
                 Mathf.Clamp01(eventData.position.y / Screen.height)));
         }
 
-        // -- options panel -----------------------------------------------------------
+        // -- options window ----------------------------------------------------------
 
         public void SetInstalledCharacters(List<string> characters)
         {
             _installedCharacters = characters != null ? characters : new List<string>();
+            if (_characterOption != null)
+            {
+                PopulateCharacterOption();
+            }
         }
 
         public void TogglePanel()
@@ -413,89 +495,92 @@ namespace ClippyAssistant
 
         public void SetPanelVisible(bool visible)
         {
-            if (visible && _panel == null)
+            _panelWanted = visible;
+            if (visible && _window == null)
             {
-                BuildPanel();
+                if (!UIF.Ready)
+                {
+                    return;     // built once UIFactory is ready
+                }
+                BuildWindow();
             }
-            PanelVisible = visible;
-            if (_panel != null)
+            PanelVisible = visible && _window != null;
+            if (_window != null)
             {
-                _panel.gameObject.SetActive(visible);
-                if (visible)
+                _window.gameObject.SetActive(PanelVisible);
+                if (PanelVisible)
                 {
                     RefreshPanel();
                 }
             }
         }
 
-        // Layout constants for the options panel, mirroring Besiege's block mapper:
-        // a dark slab, a caption row per setting with its control on the right.
-        private const float PanelWidth = 460f;
-        private const float PanelPadding = 16f;
-        private const float MapperRowHeight = 38f;
-        private const float MapperRowGap = 4f;
-        private const float LabelFraction = 0.52f;   // label column width
-
         /// <summary>
-        /// Builds the options panel in the idiom of Besiege's block mapper: a dark
-        /// panel, a title bar with a close button, then one row per setting with a
-        /// capitalised label on the left and its control on the right.
+        /// Builds the options window from UIFactory's Window prefab: a draggable top
+        /// bar with a title and close button over a body of mapper-style rows.
         /// </summary>
-        private void BuildPanel()
+        private void BuildWindow()
         {
-            _panel = UIBuilder.CreateImage("Options", _host.transform, _panelSprite).rectTransform;
-            _panel.anchorMin = _panel.anchorMax = new Vector2(0.5f, 0.5f);
-            _panel.pivot = new Vector2(0.5f, 0.5f);
-            _panelImage = _panel.GetComponent<Image>();
-            _panelImage.color = _pack.PanelColour;
+            GameObject window = UIF.Spawn(UIF.WindowPrefab, _host.transform);
+            if (window == null)
+            {
+                return;
+            }
+            window.name = "AssistantOptions";
+            _window = UIF.Rect(window);
+            _window.anchorMin = _window.anchorMax = new Vector2(0.5f, 0.5f);
+            _window.pivot = new Vector2(0.5f, 0.5f);
 
-            float y = -PanelPadding;
+            SetUpTopBar();
 
-            // -- title bar: name on the left, close on the right ----------------------
-            RectTransform titleRow = NewRow(ref y, MapperRowHeight);
-            Text title = UIBuilder.CreateText("Title", titleRow, 24, _pack.PanelTextColour,
-                                              TextAnchor.MiddleLeft);
-            SpanRow(title.rectTransform, 0f, 0.78f);
-            title.text = BesiegeSkin.Caption("Assistant");
+            // The prefab's scroll view is not needed -- the window is sized to its
+            // contents -- and leaving it in place would clip and scroll the rows.
+            Transform scrollView = window.transform.FindChild("ScrollView");
+            if (scrollView != null)
+            {
+                UnityEngine.Object.Destroy(scrollView.gameObject);
+            }
 
-            Button close = UIBuilder.CreateButton("Close", titleRow, "X", _buttonSprite,
-                _buttonHoverSprite, 20, _pack.TextColour, delegate { SetPanelVisible(false); });
-            SpanRow(close.GetComponent<RectTransform>(), 0.86f, 1f);
+            _content = UIBuilder.CreateRect("Content", _window);
+            _content.anchorMin = new Vector2(0f, 0f);
+            _content.anchorMax = new Vector2(1f, 1f);
+            _content.pivot = new Vector2(0.5f, 1f);
+            _content.offsetMin = new Vector2(WindowPadding, WindowPadding);
+            _content.offsetMax = new Vector2(-WindowPadding, -TopBarHeight);
+
+            float y = 0f;
+
+            _characterOption = AddSelectorRow(ref y, "Character");
+            AddSeparator(ref y);
+
+            _menusToggle = AddToggleRow(ref y, "Show in menus", delegate(bool on)
+            {
+                _settings.ShowInMenus = on;
+                CommitSettings();
+            });
+            _builderToggle = AddToggleRow(ref y, "Show while building", delegate(bool on)
+            {
+                _settings.ShowInBuilder = on;
+                CommitSettings();
+            });
+            _simulationToggle = AddToggleRow(ref y, "Show while simulating", delegate(bool on)
+            {
+                _settings.ShowInSimulation = on;
+                CommitSettings();
+            });
+            _autoTipsToggle = AddToggleRow(ref y, "Automatic tips", delegate(bool on)
+            {
+                _settings.AutoTips = on;
+                CommitSettings();
+            });
+            _soundToggle = AddToggleRow(ref y, "Character sounds", delegate(bool on)
+            {
+                _settings.Sound = on;
+                CommitSettings();
+            });
 
             AddSeparator(ref y);
 
-            // -- character selector ---------------------------------------------------
-            _characterLabel = AddSelectorRow(ref y, "Character",
-                delegate { CycleCharacter(-1); }, delegate { CycleCharacter(1); });
-
-            // -- toggles --------------------------------------------------------------
-            _menusToggle = AddToggleRow(ref y, "Show in menus", delegate
-            {
-                _settings.ShowInMenus = !_settings.ShowInMenus;
-                CommitSettings();
-            });
-            _builderToggle = AddToggleRow(ref y, "Show while building", delegate
-            {
-                _settings.ShowInBuilder = !_settings.ShowInBuilder;
-                CommitSettings();
-            });
-            _simulationToggle = AddToggleRow(ref y, "Show while simulating", delegate
-            {
-                _settings.ShowInSimulation = !_settings.ShowInSimulation;
-                CommitSettings();
-            });
-            _autoTipsToggle = AddToggleRow(ref y, "Automatic tips", delegate
-            {
-                _settings.AutoTips = !_settings.AutoTips;
-                CommitSettings();
-            });
-            _soundToggle = AddToggleRow(ref y, "Character sounds", delegate
-            {
-                _settings.Sound = !_settings.Sound;
-                CommitSettings();
-            });
-
-            // -- sliders --------------------------------------------------------------
             _intervalSlider = AddSliderRow(ref y, "Tip interval", 15f, 600f, _settings.TipInterval,
                 out _intervalLabel, delegate(float v)
                 {
@@ -518,7 +603,6 @@ namespace ClippyAssistant
 
             AddSeparator(ref y);
 
-            // -- actions --------------------------------------------------------------
             AddActionRow(ref y,
                 "Reset position", delegate
                 {
@@ -529,183 +613,281 @@ namespace ClippyAssistant
                     if (ReloadClicked != null) { ReloadClicked(); }
                 });
 
-            RectTransform offRow = NewRow(ref y, MapperRowHeight);
-            Button off = UIBuilder.CreateButton("TurnOff", offRow, "Turn assistant off",
-                _buttonSprite, _buttonHoverSprite, ButtonFontSize, _pack.TextColour,
-                delegate
+            RectTransform offRow = NewRow(ref y, RowHeight);
+            GameObject off = UIF.Spawn(UIF.ButtonPrefab, offRow);
+            if (off != null)
+            {
+                off.name = "TurnOff";
+                UIF.Caption(off, BesiegeSkin.Caption("Turn assistant off"), ButtonFontSize,
+                            TextAnchor.MiddleCenter);
+                UIF.OnClick(off, delegate
                 {
                     if (HideClicked != null) { HideClicked(); }
                 });
-            SpanRow(off.GetComponent<RectTransform>(), 0f, 1f);
-            Image offImage = off.GetComponent<Image>();
-            if (offImage != null)
-            {
-                offImage.color = _pack.PanelDangerColour;
+                UIF.Span(UIF.Rect(off), 0f, 1f);
             }
 
-            UIBuilder.SetSize(_panel, PanelWidth, -y + PanelPadding);
+            UIBuilder.SetSize(_window, WindowWidth, -y + TopBarHeight + WindowPadding);
+        }
+
+        /// <summary>
+        /// Retitles the prefab's top bar and points its close button at us. The bar
+        /// already carries UIFactory's Drag behaviour, so the window is draggable
+        /// exactly the way Besiege's own windows are.
+        /// </summary>
+        private void SetUpTopBar()
+        {
+            Transform topBar = _window.FindChild("TopBar");
+            if (topBar == null)
+            {
+                return;
+            }
+
+            Transform title = topBar.FindChild("Text");
+            if (title != null)
+            {
+                UIF.Caption(title.gameObject, BesiegeSkin.Caption("Assistant"), TitleFontSize,
+                            TextAnchor.MiddleCenter);
+            }
+
+            Transform close = topBar.FindChild("CloseButton");
+            if (close != null)
+            {
+                UIF.OnClick(close.gameObject, delegate { SetPanelVisible(false); });
+            }
         }
 
         /// <summary>Creates a full-width row at the current cursor and advances it.</summary>
         private RectTransform NewRow(ref float y, float height)
         {
-            RectTransform row = UIBuilder.CreateRect("Row", _panel);
-            row.anchorMin = row.anchorMax = new Vector2(0.5f, 1f);
+            RectTransform row = UIBuilder.CreateRect("Row", _content);
+            row.anchorMin = new Vector2(0f, 1f);
+            row.anchorMax = new Vector2(1f, 1f);
             row.pivot = new Vector2(0.5f, 1f);
+            row.offsetMin = new Vector2(0f, 0f);
+            row.offsetMax = new Vector2(0f, 0f);
             row.anchoredPosition = new Vector2(0f, y);
-            UIBuilder.SetSize(row, PanelWidth - PanelPadding * 2f, height);
-            y -= height + MapperRowGap;
+            UIBuilder.SetSize(row, 0f, height);
+            y -= height + RowGap;
             return row;
         }
 
-        /// <summary>Anchors a control across a horizontal fraction of its row.</summary>
-        private static void SpanRow(RectTransform rect, float minX, float maxX)
-        {
-            rect.anchorMin = new Vector2(minX, 0f);
-            rect.anchorMax = new Vector2(maxX, 1f);
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-        }
-
+        /// <summary>A caption in the left column of a row.</summary>
         private Text AddRowLabel(RectTransform row, string caption)
         {
-            Text label = UIBuilder.CreateText("Label", row, ButtonFontSize,
-                                              _pack.PanelTextColour, TextAnchor.MiddleLeft);
-            SpanRow(label.rectTransform, 0f, LabelFraction);
-            label.text = BesiegeSkin.Caption(caption);
+            GameObject text = UIF.Spawn(UIF.TextPrefab, row);
+            Text label = UIF.Caption(text, BesiegeSkin.Caption(caption), ButtonFontSize,
+                                     TextAnchor.MiddleLeft);
+            if (label != null)
+            {
+                label.raycastTarget = false;
+                UIF.Span(label.rectTransform, 0f, LabelFraction);
+            }
             return label;
         }
 
         private void AddSeparator(ref float y)
         {
-            RectTransform row = NewRow(ref y, 3f);
-            Image line = UIBuilder.CreateImage("Separator", row, null);
-            SpanRow(line.rectTransform, 0f, 1f);
-            line.color = _pack.PanelRowColour;
-            line.raycastTarget = false;
+            RectTransform row = NewRow(ref y, 4f);
+            GameObject line = UIF.Spawn(UIF.PanelPrefab, row);
+            if (line != null)
+            {
+                line.name = "Separator";
+                Image image = line.GetComponent<Image>();
+                if (image != null)
+                {
+                    image.raycastTarget = false;
+                }
+                UIF.Span(UIF.Rect(line), 0f, 1f);
+            }
         }
 
-        /// <summary>Label plus a mapper-style toggle box on the right.</summary>
-        private Image AddToggleRow(ref float y, string caption, Action onClick)
+        /// <summary>A full-width Besiege toggle, label included.</summary>
+        private Toggle AddToggleRow(ref float y, string caption, Action<bool> onChanged)
         {
-            RectTransform row = NewRow(ref y, MapperRowHeight);
-            AddRowLabel(row, caption);
+            RectTransform row = NewRow(ref y, RowHeight);
+            GameObject go = UIF.Spawn(UIF.TogglePrefab, row);
+            if (go == null)
+            {
+                return null;
+            }
+            go.name = caption;
+            UIF.Caption(go, BesiegeSkin.Caption(caption), ButtonFontSize, TextAnchor.MiddleCenter);
+            UIF.Span(UIF.Rect(go), 0f, 1f);
 
-            Button button = UIBuilder.CreateButton("Toggle", row, "", _buttonSprite,
-                _buttonHoverSprite, ButtonFontSize, _pack.TextColour, onClick);
-            RectTransform rect = button.GetComponent<RectTransform>();
-            SpanRow(rect, LabelFraction + 0.02f, LabelFraction + 0.14f);
+            // Besiege's toggle is a button that lights up rather than a checkbox in
+            // a margin -- its checkmark covers the whole control -- so the label
+            // stays centred, and only needs widening from the prefab's fixed 160px
+            // so the longer captions here are not clipped.
+            Transform label = go.transform.FindChild("Text");
+            if (label != null)
+            {
+                UIF.Stretch(label as RectTransform, 10f, 4f);
+            }
 
-            // The fill is what reads as on/off, the way the mapper's toggles do.
-            Image fill = UIBuilder.CreateImage("Fill", rect, null);
-            fill.rectTransform.anchorMin = new Vector2(0f, 0f);
-            fill.rectTransform.anchorMax = new Vector2(1f, 1f);
-            fill.rectTransform.offsetMin = new Vector2(7f, 7f);
-            fill.rectTransform.offsetMax = new Vector2(-7f, -7f);
-            fill.raycastTarget = false;
-            return fill;
+            Toggle toggle = go.GetComponent<Toggle>();
+            if (toggle != null && onChanged != null)
+            {
+                Action<bool> captured = onChanged;
+                toggle.onValueChanged.AddListener(delegate(bool on)
+                {
+                    if (!_refreshing) { captured(on); }
+                });
+            }
+            return toggle;
         }
 
-        /// <summary>Label, slider, and the live value on the right.</summary>
+        /// <summary>Label, Besiege slider, and the live value on the right.</summary>
         private UnityEngine.UI.Slider AddSliderRow(ref float y, string caption, float min, float max,
-                                    float value, out Text valueLabel, Action<float> onChanged)
+                                                   float value, out Text valueLabel,
+                                                   Action<float> onChanged)
         {
-            RectTransform row = NewRow(ref y, MapperRowHeight);
+            RectTransform row = NewRow(ref y, RowHeight);
             AddRowLabel(row, caption);
+            valueLabel = null;
 
-            RectTransform holder = UIBuilder.CreateRect("Slider", row);
-            SpanRow(holder, LabelFraction + 0.02f, 0.84f);
+            GameObject go = UIF.Spawn(UIF.SliderPrefab, row);
+            if (go == null)
+            {
+                return null;
+            }
+            go.name = caption;
+            UIF.Span(UIF.Rect(go), LabelFraction + 0.02f, 0.82f);
 
-            UnityEngine.UI.Slider slider = holder.gameObject.AddComponent<UnityEngine.UI.Slider>();
-            slider.minValue = min;
-            slider.maxValue = max;
-            slider.wholeNumbers = false;
+            UnityEngine.UI.Slider slider = go.GetComponent<UnityEngine.UI.Slider>();
+            if (slider != null)
+            {
+                slider.minValue = min;
+                slider.maxValue = max;
+                slider.wholeNumbers = false;
+                slider.value = Mathf.Clamp(value, min, max);
 
-            // Background bar.
-            Image background = UIBuilder.CreateImage("Background", holder, _buttonSprite);
-            background.rectTransform.anchorMin = new Vector2(0f, 0.28f);
-            background.rectTransform.anchorMax = new Vector2(1f, 0.72f);
-            background.rectTransform.offsetMin = Vector2.zero;
-            background.rectTransform.offsetMax = Vector2.zero;
-            background.color = _pack.PanelRowColour;
+                Action<float> captured = onChanged;
+                if (captured != null)
+                {
+                    slider.onValueChanged.AddListener(delegate(float v)
+                    {
+                        if (!_refreshing) { captured(v); }
+                    });
+                }
+            }
 
-            // Filled portion.
-            RectTransform fillArea = UIBuilder.CreateRect("FillArea", holder);
-            fillArea.anchorMin = new Vector2(0f, 0.28f);
-            fillArea.anchorMax = new Vector2(1f, 0.72f);
-            fillArea.offsetMin = Vector2.zero;
-            fillArea.offsetMax = Vector2.zero;
-            Image fill = UIBuilder.CreateImage("Fill", fillArea, _buttonSprite);
-            fill.color = _pack.PanelAccentColour;
-            fill.raycastTarget = false;
-            slider.fillRect = fill.rectTransform;
-
-            // Handle.
-            RectTransform handleArea = UIBuilder.CreateRect("HandleArea", holder);
-            handleArea.anchorMin = new Vector2(0f, 0f);
-            handleArea.anchorMax = new Vector2(1f, 1f);
-            handleArea.offsetMin = Vector2.zero;
-            handleArea.offsetMax = Vector2.zero;
-            Image handle = UIBuilder.CreateImage("Handle", handleArea, _buttonSprite);
-            UIBuilder.SetSize(handle.rectTransform, 16f, MapperRowHeight - 10f);
-            handle.color = _pack.PanelTextColour;
-            slider.handleRect = handle.rectTransform;
-            slider.targetGraphic = handle;
-
-            slider.value = Mathf.Clamp(value, min, max);
-
-            Action<float> captured = onChanged;
-            slider.onValueChanged.AddListener(delegate(float v) { captured(v); });
-
-            valueLabel = UIBuilder.CreateText("Value", row, ButtonFontSize,
-                                              _pack.PanelTextColour, TextAnchor.MiddleRight);
-            SpanRow(valueLabel.rectTransform, 0.86f, 1f);
+            GameObject text = UIF.Spawn(UIF.TextPrefab, row);
+            valueLabel = UIF.Caption(text, string.Empty, ButtonFontSize, TextAnchor.MiddleRight);
+            if (valueLabel != null)
+            {
+                valueLabel.raycastTarget = false;
+                UIF.Span(valueLabel.rectTransform, 0.84f, 1f);
+            }
             return slider;
         }
 
         private void AddActionRow(ref float y, string leftLabel, Action onLeft,
                                   string rightLabel, Action onRight)
         {
-            RectTransform row = NewRow(ref y, MapperRowHeight);
+            RectTransform row = NewRow(ref y, RowHeight);
 
-            Button left = UIBuilder.CreateButton("Left", row, leftLabel, _buttonSprite,
-                _buttonHoverSprite, ButtonFontSize, _pack.TextColour, onLeft);
-            SpanRow(left.GetComponent<RectTransform>(), 0f, 0.49f);
+            GameObject left = UIF.Spawn(UIF.ButtonPrefab, row);
+            if (left != null)
+            {
+                left.name = leftLabel;
+                UIF.Caption(left, BesiegeSkin.Caption(leftLabel), ButtonFontSize,
+                            TextAnchor.MiddleCenter);
+                UIF.OnClick(left, onLeft);
+                UIF.Span(UIF.Rect(left), 0f, 0.49f);
+            }
 
-            Button right = UIBuilder.CreateButton("Right", row, rightLabel, _buttonSprite,
-                _buttonHoverSprite, ButtonFontSize, _pack.TextColour, onRight);
-            SpanRow(right.GetComponent<RectTransform>(), 0.51f, 1f);
+            GameObject right = UIF.Spawn(UIF.ButtonPrefab, row);
+            if (right != null)
+            {
+                right.name = rightLabel;
+                UIF.Caption(right, BesiegeSkin.Caption(rightLabel), ButtonFontSize,
+                            TextAnchor.MiddleCenter);
+                UIF.OnClick(right, onRight);
+                UIF.Span(UIF.Rect(right), 0.51f, 1f);
+            }
         }
 
-        /// <summary>Label plus a &lt; value &gt; cycler, as the mapper uses for choices.</summary>
-        private Text AddSelectorRow(ref float y, string caption, Action onPrev, Action onNext)
+        /// <summary>
+        /// Label plus UIFactory's Option control -- the &lt; value &gt; cycler Besiege
+        /// uses in the block mapper for a choice between named alternatives.
+        /// </summary>
+        private Besiege.UI.Bridge.Option AddSelectorRow(ref float y, string caption)
         {
-            RectTransform row = NewRow(ref y, MapperRowHeight);
+            RectTransform row = NewRow(ref y, RowHeight);
             AddRowLabel(row, caption);
 
-            Button prev = UIBuilder.CreateButton("Prev", row, "<", _buttonSprite,
-                _buttonHoverSprite, ButtonFontSize, _pack.TextColour, onPrev);
-            SpanRow(prev.GetComponent<RectTransform>(), LabelFraction + 0.02f, LabelFraction + 0.12f);
+            GameObject go = UIF.Spawn(UIF.OptionPrefab, row);
+            if (go == null)
+            {
+                return null;
+            }
+            go.name = caption;
+            UIF.Span(UIF.Rect(go), LabelFraction + 0.02f, 1f);
 
-            Button next = UIBuilder.CreateButton("Next", row, ">", _buttonSprite,
-                _buttonHoverSprite, ButtonFontSize, _pack.TextColour, onNext);
-            SpanRow(next.GetComponent<RectTransform>(), 0.9f, 1f);
+            // The prefab's value label is a fixed width; stretch it between the two
+            // arrows so long character names are not clipped.
+            Transform label = go.transform.FindChild("Label");
+            if (label != null)
+            {
+                RectTransform rect = label as RectTransform;
+                rect.anchorMin = new Vector2(0f, 0f);
+                rect.anchorMax = new Vector2(1f, 1f);
+                rect.offsetMin = new Vector2(RowHeight, 0f);
+                rect.offsetMax = new Vector2(-RowHeight, 0f);
+            }
 
-            Text label = UIBuilder.CreateText("Value", row, ButtonFontSize,
-                                              _pack.PanelTextColour, TextAnchor.MiddleCenter);
-            SpanRow(label.rectTransform, LabelFraction + 0.14f, 0.88f);
-            return label;
+            // The control reports the chosen index, not the string, so the name is
+            // looked up rather than trusted from the event.
+            Besiege.UI.Bridge.Option option = go.GetComponent<Besiege.UI.Bridge.Option>();
+            if (option != null)
+            {
+                option.onValueChanged.AddListener(delegate(int index)
+                {
+                    if (_refreshing || CharacterChosen == null)
+                    {
+                        return;
+                    }
+                    if (index >= 0 && index < _installedCharacters.Count)
+                    {
+                        CharacterChosen(_installedCharacters[index]);
+                    }
+                });
+            }
+            return option;
         }
 
-        public void RefreshPanel()
+        /// <summary>Feeds the installed character folders into the selector.</summary>
+        private void PopulateCharacterOption()
         {
-            if (_panel == null)
+            if (_characterOption == null)
             {
                 return;
             }
 
-            // Guard: setting a Slider's value fires onValueChanged, which would call
-            // straight back into here and fight the user's drag.
+            _refreshing = true;
+            try
+            {
+                _characterOption.options = new List<string>(_installedCharacters);
+                int index = _installedCharacters.IndexOf(_settings.Character);
+                _characterOption.Index = index < 0 ? 0 : index;
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not fill the character selector: " + e.Message);
+            }
+            _refreshing = false;
+        }
+
+        public void RefreshPanel()
+        {
+            if (_window == null)
+            {
+                return;
+            }
+
+            // Guard: assigning to a Toggle or Slider fires its change event, which
+            // would call straight back into here and fight the user's input.
             _refreshing = true;
 
             SetToggle(_menusToggle, _settings.ShowInMenus);
@@ -714,11 +896,6 @@ namespace ClippyAssistant
             SetToggle(_autoTipsToggle, _settings.AutoTips);
             SetToggle(_soundToggle, _settings.Sound);
 
-            if (_characterLabel != null)
-            {
-                _characterLabel.text = BesiegeSkin.Caption(
-                    _pack != null ? _pack.Name : _settings.Character);
-            }
             if (_intervalLabel != null)
             {
                 _intervalLabel.text = Mathf.RoundToInt(_settings.TipInterval) + "s";
@@ -728,52 +905,33 @@ namespace ClippyAssistant
                 _sizeLabel.text = _settings.Scale.ToString("0.00",
                     System.Globalization.CultureInfo.InvariantCulture) + "x";
             }
-            if (_intervalSlider != null && !Mathf.Approximately(_intervalSlider.value, _settings.TipInterval))
-            {
-                _intervalSlider.value = _settings.TipInterval;
-            }
-            if (_sizeSlider != null && !Mathf.Approximately(_sizeSlider.value, _settings.Scale))
-            {
-                _sizeSlider.value = _settings.Scale;
-            }
             if (_volumeLabel != null)
             {
                 _volumeLabel.text = Mathf.RoundToInt(_settings.SoundVolume * 100f) + "%";
             }
-            if (_volumeSlider != null && !Mathf.Approximately(_volumeSlider.value, _settings.SoundVolume))
-            {
-                _volumeSlider.value = _settings.SoundVolume;
-            }
+
+            SetSlider(_intervalSlider, _settings.TipInterval);
+            SetSlider(_sizeSlider, _settings.Scale);
+            SetSlider(_volumeSlider, _settings.SoundVolume);
 
             _refreshing = false;
+
+            PopulateCharacterOption();
         }
 
-        /// <summary>A mapper toggle reads as on/off by its fill, not by a glyph.</summary>
-        private void SetToggle(Image fill, bool on)
+        private static void SetToggle(Toggle toggle, bool on)
         {
-            if (fill != null)
+            if (toggle != null && toggle.isOn != on)
             {
-                fill.color = on ? _pack.PanelAccentColour : _pack.PanelRowColour;
+                toggle.isOn = on;
             }
         }
 
-        private void CycleCharacter(int direction)
+        private static void SetSlider(UnityEngine.UI.Slider slider, float value)
         {
-            if (_installedCharacters.Count == 0)
+            if (slider != null && !Mathf.Approximately(slider.value, value))
             {
-                return;
-            }
-
-            int index = _installedCharacters.IndexOf(_settings.Character);
-            if (index < 0)
-            {
-                index = 0;
-            }
-            index = (index + direction + _installedCharacters.Count) % _installedCharacters.Count;
-
-            if (CharacterChosen != null)
-            {
-                CharacterChosen(_installedCharacters[index]);
+                slider.value = value;
             }
         }
 
