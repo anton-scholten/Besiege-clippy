@@ -39,6 +39,13 @@ namespace ClippyAssistant
         /// <summary>A themed UnityEngine.UI.Dropdown: a scrollable list of choices.</summary>
         public const string DropdownPrefab = "Text Dropdown";
         public const string BlurPrefab = "Blur";
+        /// <summary>
+        /// The tooltip panel on its own -- label, background and pointing triangle,
+        /// with no behaviour attached. "Vis Only" is UIFactory's name for it: the
+        /// half that shows is separate from the half that decides when to show it,
+        /// which is Besiege.UI.Bridge.Tooltip, and that goes on the hovered control.
+        /// </summary>
+        public const string TooltipPrefab = "Text Tooltip (Vis Only)";
 
         /// <summary>
         /// Instantiates one of UIFactory's prefabs. Returns null (and says why) if

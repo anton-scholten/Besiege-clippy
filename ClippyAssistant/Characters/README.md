@@ -57,7 +57,7 @@ panel_colour        = 18, 20, 26, 160  # the dark slab (alpha = transparency)
 panel_text_colour   = 236, 239, 244    # labels and values
 panel_row_colour    = 92, 99, 112, 190 # slider troughs, inactive toggles, rules
 panel_accent_colour = 226, 232, 240    # slider fill, active toggles
-panel_danger_colour = 168, 62, 56, 220 # "turn assistant off"
+panel_danger_colour = 168, 62, 56, 220 # the button that turns the assistant off
 
 anim idle = idle.png, frames=24, cols=6, fps=12, loop=true
 anim talk = talk.png, frames=12, cols=6, fps=14, loop=true

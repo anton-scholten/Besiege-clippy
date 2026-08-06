@@ -280,6 +280,162 @@ namespace ClippyAssistant
             return _keyCap;
         }
 
+        private static Sprite _trash;
+        private static Sprite _plus;
+
+        /// <summary>
+        /// The waste bin on the options window's top bar: handle, lid and a tapered
+        /// body with two slots, drawn as an outline.
+        ///
+        /// Drawn here for the same reason as <see cref="KeyCapSprite"/>: UIFactory's
+        /// bundle carries only the sprites Besiege itself uses (`Triangle`, `Chevron`,
+        /// `Knob`...), none of which is a bin, and an icon shipped as a .png is one
+        /// more file a character pack can be missing.
+        /// </summary>
+        public static Sprite TrashSprite()
+        {
+            if (_trash == null)
+            {
+                _trash = DrawIcon("TrashIcon", Trash);
+            }
+            return _trash;
+        }
+
+        /// <summary>The plus beside it: two bars crossing at the centre.</summary>
+        public static Sprite PlusSprite()
+        {
+            if (_plus == null)
+            {
+                _plus = DrawIcon("PlusIcon", Plus);
+            }
+            return _plus;
+        }
+
+        // Both shapes are written in a unit square with y running up, the way Unity
+        // fills a texture, so the drawing below is independent of the size chosen.
+
+        /// <summary>
+        /// Stroke width, as a fraction of the icon.
+        ///
+        /// Both icons are line art rather than silhouettes so that they sit beside
+        /// the close button's "X" without outweighing it. That X measures about 5.7
+        /// pixels of stroke across 40 of height, which is where this comes from --
+        /// with <see cref="AssistantView"/> drawing the icon at much the same size,
+        /// the three of them carry the same weight.
+        /// </summary>
+        private const float Stroke = 0.10f;
+
+        /// <summary>
+        /// The bin, drawn to the proportions of the one on Besiege's build menu.
+        ///
+        /// Those were read off a screenshot of it, pixel by pixel: a hollow handle,
+        /// a lid overhanging the body either side, straight walls rather than a
+        /// taper, and three slots. The numbers below are that icon's, divided by its
+        /// height (58 pixels) -- so this is the same drawing, not an impression of
+        /// it. Only the stroke is different: Besiege's works out at 0.086 of the
+        /// height, which is wispy at the size the top bar draws this, so it is
+        /// carried at the 0.10 that sits between that and the close button's X.
+        /// </summary>
+        private static bool Trash(float x, float y)
+        {
+            // Handle: hollow, and open at the bottom where the lid closes it.
+            if (Box(x, y, 0.225f, 0.775f, 0.84f, 0.99f) &&
+                !Box(x, y, 0.225f + Stroke, 0.775f - Stroke, 0.84f, 0.99f - Stroke * 0.8f))
+            {
+                return true;
+            }
+
+            if (Box(x, y, 0.06f, 0.94f, 0.74f, 0.84f)) return true;    // lid
+
+            // Body: walls and base, as an outline. Open at the top, under the lid.
+            if (Box(x, y, 0.155f, 0.845f, 0.01f, 0.74f) &&
+                !Box(x, y, 0.155f + Stroke, 0.845f - Stroke, 0.01f + Stroke, 0.74f))
+            {
+                return true;
+            }
+
+            if (y >= 0.21f && y <= 0.64f)                              // three slots
+            {
+                for (int i = -1; i <= 1; i++)
+                {
+                    if (Mathf.Abs(x - (0.5f + i * 0.165f)) <= Stroke * 0.5f)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static bool Plus(float x, float y)
+        {
+            // A hair heavier than the bin: a plus is two strokes where the bin is a
+            // dozen, and matched exactly it reads as the lighter of the two.
+            const float arm = 0.115f * 0.5f;
+            return Box(x, y, 0.03f, 0.97f, 0.5f - arm, 0.5f + arm) ||
+                   Box(x, y, 0.5f - arm, 0.5f + arm, 0.03f, 0.97f);
+        }
+
+        private static bool Box(float x, float y, float left, float right,
+                                float bottom, float top)
+        {
+            return x >= left && x <= right && y >= bottom && y <= top;
+        }
+
+        /// <summary>
+        /// Rasterises one of the shapes above into a white sprite whose alpha carries
+        /// the coverage, so the button's own tint colours it.
+        ///
+        /// Edges are antialiased by supersampling rather than by a distance field:
+        /// the shapes have slanted sides and cut-outs, which a signed distance would
+        /// have to be derived for one shape at a time, and at this size a 4x4 grid is
+        /// both indistinguishable from exact coverage and paid for once.
+        /// </summary>
+        private static Sprite DrawIcon(string name, Func<float, float, bool> inside)
+        {
+            const int size = 64;
+            const int samples = 4;
+
+            try
+            {
+                Texture2D tex = new Texture2D(size, size, TextureFormat.ARGB32, false);
+                tex.name = name;
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+
+                Color32[] pixels = new Color32[size * size];
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        int hits = 0;
+                        for (int sy = 0; sy < samples; sy++)
+                        {
+                            for (int sx = 0; sx < samples; sx++)
+                            {
+                                float u = (x + (sx + 0.5f) / samples) / size;
+                                float v = (y + (sy + 0.5f) / samples) / size;
+                                if (inside(u, v))
+                                {
+                                    hits++;
+                                }
+                            }
+                        }
+                        byte alpha = (byte)(hits * 255 / (samples * samples));
+                        pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+                    }
+                }
+                tex.SetPixels32(pixels);
+                tex.Apply();
+                return CreateSprite(tex);
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not draw the " + name + " sprite: " + e.Message);
+                return null;
+            }
+        }
+
         public static Sprite CreateSprite(Texture2D texture)
         {
             if (texture == null)

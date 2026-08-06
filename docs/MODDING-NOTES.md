@@ -408,6 +408,16 @@ an array indexed by the constant replaces `Dictionary<TEnum, V>` nicely.
 This only affects ScriptAssemblies. A pre-compiled `<Assembly>` DLL built by a
 normal toolchain can contain enums, because the game never compiles it.
 
+`tools/besiegecc` **segfaults if `MANAGED` is not exported**, whatever the source
+says. It reads `LIBMONO`, `MANAGED` and `MONOETC` from the environment and does
+not check them, so a missing one crashes in `mono_set_dirs` rather than
+complaining. `tools/build.sh` exports all three; a probe compiled by hand outside
+that script has to as well. This is worth stating plainly because the crash looks
+exactly like the enum bug above — it lands on whatever source you happened to be
+compiling, which is a fast route to concluding that some innocent language
+feature is unsupported. `System.Reflection.Emit` and `-r:Mono.Cecil.dll` both
+compile fine.
+
 **Verify before launching.** Because a compile crash locks you out of the game,
 `tools/verify-build.sh` runs the game's own compiler offline — it loads Besiege's
 `libmono.so` and calls `Mono.CSharp.CompilerCallableEntryPoint.InvokeCompiler` in
@@ -615,6 +625,96 @@ without measuring anything. Two details: hide `Option.label` by **disabling** it
 rather than destroying it, because `Option.Index`'s setter writes to that `Text`
 without a null check; and make the dropdown's own background transparent instead
 of disabling the `Image`, since it is what catches the click that opens the list.
+
+**Adding buttons to a `Window`'s top bar**: the bar is a child called `TopBar` and
+its close button a child of that called `CloseButton`. Spawn `Icon Button`s into
+the bar beside it. `Icon Button`'s face is a child named `Icon`; set
+`preserveAspect` on it, and leave it white so the prefab's own tinting is what
+colours it.
+
+Place them by **centres measured in the bar's space**, not by copying the close
+button's rect and stepping `anchoredPosition`. Copying works only while the new
+buttons are the same size as the old one, and they should not be: the close
+button's slot is sized for a letter with room around it, so stepping by its full
+width strings the icons out across the bar rather than grouping them in the
+corner. Read the close button's box with `GetWorldCorners` +
+`InverseTransformPoint` (anchoring-agnostic), then step by the icon size plus the
+white space you want, and place each button by its centre. Give them the close
+button's **height** even so — bottom edges in one line, and the tooltips hanging
+off them line up too.
+
+**Tooltips come in two halves.** `Text Tooltip (Vis Only)` is the panel alone —
+background, label, a child called `Triangle` — with no behaviour on it. The
+behaviour is `Besiege.UI.Bridge.Tooltip`, and it goes on the **control being
+hovered**, not on the panel: point its `TooltipParent` at the panel's
+`RectTransform`, hand it the `Triangle`, and set `Direction` (`Tooltip.Dir`)
+to the side it should appear on. It fades and slides the panel from wherever the
+panel already is — it does not work out a position from the target — so placing
+it is the caller's job. Place it before the handler's `Start` runs, which is
+free: `Start` is the next frame, and building is this one.
+
+Do not parent the panel to the button it explains. `ScaleAnimation` scales the
+button on hover, children and all, and hover is exactly when the tooltip is up.
+Parent it to whatever holds the button.
+
+**Place it by measuring, not by arithmetic.** Deriving the offset from anchors
+and pivots is the obvious approach and it does not work: a prefab's outermost
+rect is not necessarily the box you see (the panel can be a child, offset inside
+it), and the triangle hangs outside the panel besides, so the result lands
+wherever the prefab's internal layout happens to put it — off by its own height,
+in this case. What does work:
+
+```csharp
+Bounds box = RectTransformUtility.CalculateRelativeRectTransformBounds(parent, panel);
+// target rect in the same space, via target.GetWorldCorners + parent.InverseTransformPoint
+Vector2 wanted = new Vector2(targetCentreX, targetBottom - gap);
+Vector2 actual = new Vector2(box.center.x, box.center.y + box.extents.y);
+panel.anchoredPosition += wanted - actual;
+```
+
+Bounds cover the panel, its triangle and every offset between them. Anchor the
+panel to the same corner as the control (preserving its size across the change:
+read `rect.rect.size`, set the anchors, write it back to `sizeDelta`) so the two
+stay together if the window is resized afterwards, which it is — this mod sizes
+its window to its rows after building them.
+
+Three things about the handler, all read out of its IL:
+
+- **`OnValidate` is public, and in a build you must call it yourself.** It is
+  what applies `Direction`, by anchoring and rotating the `Triangle`; Unity only
+  calls it in the editor. It also collects the panel's `CanvasRenderer`s and
+  hides the panel, so it doubles as the initialiser — do not hand-dim the panel.
+- **Hiding means `SetActive(false)`** on the panel, plus alpha 0 on every
+  renderer. So measure before calling `OnValidate`, or reactivate around the
+  measurement.
+- **`ExtendedPosition` is captured on every hover**, not at `Start`: the panel
+  rests wherever you left it and slides in from 50 units along `MoveDirection`.
+  `Dir.Down` anchors the triangle at `(0.5, 1)` — the panel's top — and slides
+  down, so `Down` is the direction the panel sits *in*, not the way it points.
+
+There is **no icon set to draw from**. The bundle's sprites (`Triangle`,
+`Square`, `Chevron`, `Knob`, `NMSliderKnob`, `UIMask`, `Pivot`, `UISprite`,
+`InputFieldBackground`) are the ones Besiege's own HUD uses — UIFactory scrapes
+several of them out of `HUD/TopBar` and `HUD/BottomBar` at load — so anything
+like a bin or a plus has to be supplied. Generating it into a `Texture2D` beats
+shipping a .png: a few `if`s in a unit square, sampled 4×4 per pixel for the
+antialiasing, cost nothing at 64×64 and cannot go missing from an install. Write
+the shape with **y running up**, which is the order `SetPixels32` fills.
+
+Draw them as **line art, not silhouettes**, and size them against the close
+button's `X` — that X is a letter, so it comes with a letter's white space and a
+letter's stroke, and an icon filling its whole button next to it looks like a
+different design. Measured off a screenshot, the X is ~40 tall with a ~5.7 stroke
+on a button of ~99: hence an icon covering 0.42 of the button, with a stroke
+around 0.10 of itself. Preview generated art at the size it will actually be
+drawn, downscaled — a shape that reads at 64 pixels can be a smudge at 42.
+
+Better still, **copy an icon the game already has**. Besiege's build menu has a
+waste bin; screenshot it, print the bright pixels as characters, and the
+proportions come straight off the grid (that one is 52 × 58, five-pixel strokes,
+lid overhanging the body, straight walls, three slots). Dividing through by its
+height gives numbers that drop into a unit-square shape function unchanged, and
+the result belongs in the game's UI in a way a freehand drawing does not.
 
 **Give the popup list an opaque background.** Besiege's panels are translucent by
 design — they expect the 3D world behind them. A dropdown opening over a window

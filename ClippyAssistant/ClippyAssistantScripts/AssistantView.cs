@@ -62,6 +62,23 @@ namespace ClippyAssistant
         private const float WindowWidth = 470f;
         private const float WindowPadding = 16f;
         private const float TopBarHeight = 50f;
+        /// <summary>
+        /// How much of a top-bar button its icon covers. Measured off the close
+        /// button: its X stands about 40 pixels tall on a button of 99.
+        /// </summary>
+        private const float TopBarIconFraction = 0.42f;
+        /// <summary>Clear space between one top-bar icon and the next, as a fraction of one.</summary>
+        private const float TopBarIconSpacing = 0.5f;
+        /// <summary>
+        /// Space between a control and the tooltip explaining it. Zero: the point of
+        /// the tooltip rests against the edge of the button it belongs to, which is
+        /// what says which button that is.
+        /// </summary>
+        private const float TooltipGap = 0f;
+        /// <summary>Space either side of a tooltip's words.</summary>
+        private const float TooltipPadding = 16f;
+        private const float MaxTooltipWidth = 380f;
+        private const int TooltipFontSize = 16;
         private const float RowHeight = 38f;
         private const float RowGap = 6f;
         private const float LabelFraction = 0.44f;
@@ -82,6 +99,8 @@ namespace ClippyAssistant
         public Action ReloadClicked;
         public Action ResetPositionClicked;
         public Action HideClicked;
+        /// <summary>The top bar's "+". Nothing is hung off it yet.</summary>
+        public Action AddClicked;
         public Action SettingsChanged;
 
         // -- hierarchy ---------------------------------------------------------------
@@ -482,25 +501,11 @@ namespace ClippyAssistant
 
             if (hasIcon)
             {
-                Image image = null;
-                Transform child = button.transform.FindChild("Icon");
-                if (child != null)
-                {
-                    image = child.GetComponent<Image>();
-                }
-                if (image == null)
-                {
-                    image = button.GetComponentInChildren<Image>(true);
-                }
-                if (image != null)
-                {
-                    image.sprite = UIBuilder.CreateSprite(icon);
-                    // Match the tip text rather than the pack's own text colour:
-                    // the bubble is UIFactory's dark panel, and a pack's colour was
-                    // chosen for its own light bubble art, so it would be invisible.
-                    image.color = _bubbleText != null ? _bubbleText.color : Color.white;
-                    image.preserveAspect = true;
-                }
+                // Match the tip text rather than the pack's own text colour: the
+                // bubble is UIFactory's dark panel, and a pack's colour was chosen
+                // for its own light bubble art, so it would be invisible.
+                SetIcon(button, UIBuilder.CreateSprite(icon),
+                        _bubbleText != null ? _bubbleText.color : Color.white);
             }
             else
             {
@@ -519,6 +524,33 @@ namespace ClippyAssistant
             rect.pivot = new Vector2(0.5f, fraction);
             rect.anchoredPosition = Vector2.zero;
             UIBuilder.SetSize(rect, IconButtonSize, IconButtonSize);
+        }
+
+        /// <summary>
+        /// Puts a sprite on an Icon Button. The face of that prefab is a child named
+        /// "Icon"; the fallback is there because the name is UIFactory's to change,
+        /// and a button with the wrong Image tinted still works.
+        /// </summary>
+        private static Image SetIcon(GameObject button, Sprite sprite, Color colour)
+        {
+            Image image = null;
+            Transform child = button.transform.FindChild("Icon");
+            if (child != null)
+            {
+                image = child.GetComponent<Image>();
+            }
+            if (image == null)
+            {
+                image = button.GetComponentInChildren<Image>(true);
+            }
+            if (image == null)
+            {
+                return null;
+            }
+            image.sprite = sprite;
+            image.color = colour;
+            image.preserveAspect = true;
+            return image;
         }
 
         /// <summary>Tears down everything, including the options window.</summary>
@@ -1222,8 +1254,6 @@ namespace ClippyAssistant
             _window.anchorMin = _window.anchorMax = new Vector2(0.5f, 0.5f);
             _window.pivot = new Vector2(0.5f, 0.5f);
 
-            SetUpTopBar();
-
             // The prefab's scroll view is not needed -- the window is sized to its
             // contents -- and leaving it in place would clip and scroll the rows.
             Transform scrollView = window.transform.FindChild("ScrollView");
@@ -1238,6 +1268,10 @@ namespace ClippyAssistant
             _content.pivot = new Vector2(0.5f, 1f);
             _content.offsetMin = new Vector2(WindowPadding, WindowPadding);
             _content.offsetMax = new Vector2(-WindowPadding, -TopBarHeight);
+
+            // After the content, so the bar can put itself last and have its
+            // tooltips hang over the rows instead of behind them.
+            SetUpTopBar();
 
             BuildRows();
         }
@@ -1414,19 +1448,7 @@ namespace ClippyAssistant
                     if (ReloadClicked != null) { ReloadClicked(); }
                 });
 
-            RectTransform offRow = NewRow(ref y, RowHeight);
-            GameObject off = UIF.Spawn(UIF.ButtonPrefab, offRow);
-            if (off != null)
-            {
-                off.name = "TurnOff";
-                UIF.Caption(off, BesiegeSkin.Caption("Turn assistant off"), ButtonFontSize,
-                            TextAnchor.MiddleCenter);
-                UIF.OnClick(off, delegate
-                {
-                    if (HideClicked != null) { HideClicked(); }
-                });
-                UIF.Span(UIF.Rect(off), 0f, 1f);
-            }
+            // Turning the assistant off is the bin in the top bar; see SetUpTopBar.
 
             UIBuilder.SetSize(_window, WindowWidth, -y + TopBarHeight + WindowPadding);
             AuditGraphics("options window");
@@ -1480,6 +1502,11 @@ namespace ClippyAssistant
                 return;
             }
 
+            // uGUI draws siblings in order, and a tooltip hanging below the bar
+            // reaches over the rows. Nothing else in the window overlaps the bar, so
+            // moving it to the end changes only that.
+            topBar.SetAsLastSibling();
+
             Transform title = topBar.FindChild("Text");
             if (title != null)
             {
@@ -1488,10 +1515,255 @@ namespace ClippyAssistant
             }
 
             Transform close = topBar.FindChild("CloseButton");
-            if (close != null)
+            if (close == null)
             {
-                UIF.OnClick(close.gameObject, delegate { SetPanelVisible(false); });
+                return;
             }
+            RectTransform closeRect = close as RectTransform;
+            UIF.OnClick(close.gameObject, delegate { SetPanelVisible(false); });
+            AddTooltip(topBar, closeRect, "Close");
+
+            // Turning the assistant off and the spare button live up here beside the
+            // close button rather than down among the rows: they act on the assistant
+            // as a whole, the way closing does, not on a setting.
+            RectTransform bin = AddTopBarButton(topBar, closeRect, 1, "TurnOff",
+                                                UIBuilder.TrashSprite(), delegate
+            {
+                if (HideClicked != null) { HideClicked(); }
+            });
+            AddTooltip(topBar, bin, "Remove assistant (Ctrl+J to bring back)");
+
+            AddTopBarButton(topBar, closeRect, 2, "Add", UIBuilder.PlusSprite(),
+                            delegate
+            {
+                if (AddClicked != null) { AddClicked(); }
+            });
+        }
+
+        /// <summary>
+        /// Hangs one of Besiege's tooltips off a control.
+        ///
+        /// UIFactory splits the two halves. `Text Tooltip (Vis Only)` is the panel
+        /// alone -- background, label, pointing triangle -- with no behaviour on it;
+        /// `Besiege.UI.Bridge.Tooltip` is the handler, and it goes on the control
+        /// being hovered, with <c>TooltipParent</c> pointed at the panel.
+        ///
+        /// The panel is parented to the bar rather than to the button it explains.
+        /// A button's hover animation scales the button, and a child would be scaled
+        /// with it -- which is exactly when the tooltip is on screen. The handler
+        /// only fades and slides the panel from wherever it was authored, so nothing
+        /// else depends on whose child it is.
+        /// </summary>
+        private void AddTooltip(Transform parent, RectTransform target, string text)
+        {
+            if (target == null)
+            {
+                return;
+            }
+            GameObject visual = UIF.Spawn(UIF.TooltipPrefab, parent);
+            if (visual == null)
+            {
+                return;
+            }
+            visual.name = "Tooltip";
+            RectTransform rect = UIF.Rect(visual);
+
+            // Anchor the panel to the same corner as the control, keeping the size
+            // the prefab came with. The window is resized after this runs, and two
+            // things anchored to the same corner move together when it is.
+            Vector2 size = rect.rect.size;
+            rect.anchorMin = rect.anchorMax = target.anchorMin;
+            rect.sizeDelta = size;
+
+            Text label = UIF.Caption(visual, BesiegeSkin.Caption(text), TooltipFontSize,
+                                     TextAnchor.MiddleCenter);
+
+            // Widen the panel to the words, unless it sizes itself -- the same
+            // fixed-width-label trap as the dropdown, and the same answer: stretch
+            // the label to whatever the panel ends up being.
+            if (label != null && visual.GetComponent<ContentSizeFitter>() == null)
+            {
+                float width = Mathf.Min(label.preferredWidth + TooltipPadding * 2f,
+                                        MaxTooltipWidth);
+                rect.sizeDelta = new Vector2(Mathf.Max(width, rect.sizeDelta.x),
+                                             rect.sizeDelta.y);
+                UIF.Stretch(UIF.Rect(label.gameObject), TooltipPadding, 0f);
+            }
+
+            Besiege.UI.Bridge.Tooltip tip;
+            try
+            {
+                tip = target.gameObject.AddComponent<Besiege.UI.Bridge.Tooltip>();
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not attach a tooltip: " + e.Message);
+                UnityEngine.Object.Destroy(visual);
+                return;
+            }
+            tip.TooltipParent = rect;
+            tip.Triangle = FindDeep(visual.transform, "Triangle");
+            tip.Direction = Besiege.UI.Bridge.Tooltip.Dir.Down;
+
+            // OnValidate is what applies Direction -- it anchors and rotates the
+            // triangle to the side the panel appears on -- and Unity only calls it in
+            // the editor, so in a build it has to be called by hand. It also collects
+            // the panel's CanvasRenderers and hides it, which is why nothing here
+            // dims the panel itself.
+            tip.OnValidate();
+
+            PlaceTooltip(rect, target);
+        }
+
+        /// <summary>
+        /// Puts a tooltip panel under the control it explains, by measuring where the
+        /// panel actually draws rather than by working it out from its rect.
+        ///
+        /// Working it out is what failed twice. A prefab's outermost rect is not
+        /// necessarily the box you see -- the panel may be a child, offset inside it
+        /// -- and the triangle hangs outside the panel besides, so an offset derived
+        /// from anchors and pivots lands wherever the prefab's own layout happens to
+        /// put it. Bounds are the honest measurement: they cover the panel, its
+        /// triangle and any offsets between them, whatever the prefab does inside.
+        /// </summary>
+        private static void PlaceTooltip(RectTransform panel, RectTransform target)
+        {
+            Transform parent = panel.parent;
+            if (parent == null)
+            {
+                return;
+            }
+
+            // The panel is hidden (and deactivated) by now; bring it back for the
+            // measurement, since bounds of an inactive hierarchy are not to be
+            // trusted. The handler activates it again whenever it opens.
+            bool wasActive = panel.gameObject.activeSelf;
+            panel.gameObject.SetActive(true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panel);
+
+            Bounds box = RectTransformUtility.CalculateRelativeRectTransformBounds(
+                parent, panel);
+
+            Rect targetBox = LocalBox(target, parent);
+
+            // Move it by the difference between where its top centre is and where it
+            // should be: centred under the control, its point on the control's edge.
+            Vector2 wanted = new Vector2(targetBox.center.x, targetBox.yMin - TooltipGap);
+            Vector2 actual = new Vector2(box.center.x, box.center.y + box.extents.y);
+            panel.anchoredPosition += wanted - actual;
+
+            panel.gameObject.SetActive(wasActive);
+        }
+
+        /// <summary>The first descendant with this name, at any depth.</summary>
+        private static RectTransform FindDeep(Transform root, string name)
+        {
+            if (root == null)
+            {
+                return null;
+            }
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform child = root.GetChild(i);
+                if (child.name == name)
+                {
+                    return child as RectTransform;
+                }
+                RectTransform found = FindDeep(child, name);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Places an icon button in the top bar, <paramref name="slot"/> places left
+        /// of the close button.
+        ///
+        /// Its geometry is copied from the close button rather than worked out from
+        /// the bar's size, so the row stays even if UIFactory ever moves or resizes
+        /// that button, and every button in the bar is the same size by construction.
+        /// </summary>
+        private RectTransform AddTopBarButton(Transform topBar, RectTransform close, int slot,
+                                              string name, Sprite icon, Action onClick)
+        {
+            if (close == null || icon == null)
+            {
+                return null;
+            }
+            GameObject button = UIF.Spawn(UIF.IconButtonPrefab, topBar);
+            if (button == null)
+            {
+                return null;
+            }
+            button.name = name;
+            // White, like the close button beside it. Marking the bin out in red was
+            // tempting, but turning the assistant off is a keypress away from being
+            // undone (Ctrl+J), and a lone red icon in Besiege's top bar reads as an
+            // error rather than as a warning.
+            Image face = SetIcon(button, icon, Color.white);
+
+            Rect closeBox = LocalBox(close, topBar);
+            float side = Mathf.Min(closeBox.width, closeBox.height) * TopBarIconFraction;
+
+            // The prefab's icon fills the whole face. Left at that, these dwarf the
+            // "X" next door, which is a letter with a letter's white space around it,
+            // so the icon is drawn at the height of that X instead.
+            if (face != null && face.gameObject != button)
+            {
+                RectTransform faceRect = UIF.Rect(face.gameObject);
+                faceRect.anchorMin = faceRect.anchorMax = new Vector2(0.5f, 0.5f);
+                faceRect.pivot = new Vector2(0.5f, 0.5f);
+                faceRect.anchoredPosition = Vector2.zero;
+                faceRect.sizeDelta = new Vector2(side, side);
+            }
+            UIF.OnClick(button, onClick);
+
+            // Spaced by the icons rather than by the close button's slot. That slot
+            // is generous -- it holds a letter with room around it -- and stepping by
+            // its full width left the three icons strung out across the bar instead
+            // of grouped in the corner. The button is made as wide as the step, so
+            // neighbours meet exactly and no two of them want the same click; it
+            // keeps the close button's height so that all three buttons have their
+            // bottom edge in the same place, and so do the tooltips hanging off them.
+            float step = side * (1f + TopBarIconSpacing);
+            RectTransform rect = UIF.Rect(button);
+            rect.anchorMin = rect.anchorMax = close.anchorMin;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(step, closeBox.height);
+            CentreAt(rect, closeBox.center - new Vector2(slot * step, 0f));
+            return rect;
+        }
+
+        /// <summary>A rect's box, in some ancestor's local space, ignoring its children.</summary>
+        private static Rect LocalBox(RectTransform rect, Transform space)
+        {
+            Vector3[] corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            Vector3 a = space.InverseTransformPoint(corners[0]);
+            Vector3 b = space.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y),
+                                   Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+        }
+
+        /// <summary>
+        /// Moves a rect so its centre lands on a point in its parent's space. For a
+        /// rect anchored to a point (anchorMin == anchorMax) and pivoted in the
+        /// middle, which is how this file builds anything it places itself.
+        /// </summary>
+        private static void CentreAt(RectTransform rect, Vector2 point)
+        {
+            RectTransform parent = rect.parent as RectTransform;
+            if (parent == null)
+            {
+                return;
+            }
+            Rect area = parent.rect;
+            rect.anchoredPosition = point - new Vector2(
+                area.xMin + rect.anchorMin.x * area.width,
+                area.yMin + rect.anchorMin.y * area.height);
         }
 
         /// <summary>Creates a full-width row at the current cursor and advances it.</summary>

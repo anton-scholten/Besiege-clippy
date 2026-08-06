@@ -57,7 +57,8 @@ the base game (`Ctrl+K` is the console, `Ctrl+H` is mod reload).
 
 The options panel covers size, tip frequency, volume, which character is active,
 which animation it plays, and whether the assistant appears in menus / the
-builder / simulation independently.
+builder / simulation independently. The bin in its top bar turns the assistant
+off altogether; `Ctrl+J` brings it back.
 
 The character and its speech bubble are sized separately, and neither multiplies
 the other — a large character with ordinary-sized text, or a small one with text
