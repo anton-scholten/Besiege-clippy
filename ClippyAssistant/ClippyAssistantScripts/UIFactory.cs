@@ -30,6 +30,9 @@ namespace ClippyAssistant
         public const string ButtonPrefab = "Text Button";
         public const string TogglePrefab = "Text Toggle";
         public const string SliderPrefab = "Slider";
+        // Carries StopsHotkeysWhenInputFieldFocused, so typing in it does not also
+        // fire Besiege's own keyboard shortcuts.
+        public const string InputFieldPrefab = "Input Field";
         public const string OptionPrefab = "Options";
         public const string BlurPrefab = "Blur";
 

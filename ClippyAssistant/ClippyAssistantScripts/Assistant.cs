@@ -415,7 +415,11 @@ namespace ClippyAssistant
             AudioClip clip = _pack.GetSound(frame.Sound);
             if (clip != null)
             {
-                _voice.PlayOneShot(clip, Mathf.Clamp01(_settings.SoundVolume));
+                // Not Clamp01: volume can be typed above 100% in the options panel,
+                // and PlayOneShot's scale genuinely amplifies past 1.
+                _voice.PlayOneShot(clip, Mathf.Clamp(_settings.SoundVolume,
+                                                     AssistantSettings.MinVolume,
+                                                     AssistantSettings.MaxVolume));
             }
         }
 

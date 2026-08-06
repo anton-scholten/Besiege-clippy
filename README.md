@@ -55,9 +55,24 @@ Both hotkeys are registered through the mod loader's key system, so they're
 rebindable in Besiege's own controls screen. `Ctrl+J` and `Ctrl+L` are unused by
 the base game (`Ctrl+K` is the console, `Ctrl+H` is mod reload).
 
-The options panel covers size, tip frequency, which character is active, and
-whether the assistant appears in menus / the builder / simulation independently.
-Settings are stored under `Besiege_Data/Mods/Data/ClippyAssistant_<mod-id>/config/settings.txt`.
+The options panel covers size, tip frequency, volume, which character is active,
+and whether the assistant appears in menus / the builder / simulation
+independently.
+
+Each slider has an editable box beside it. The slider spans the range worth
+having fine control over; the box accepts anything up to the setting's real
+limits, which are wider:
+
+| Setting | Slider | Typed |
+| --- | --- | --- |
+| Tip interval | 15–600 s | 1 s – 24 h |
+| Size | 0.5–2.5× | 0.1–10× |
+| Volume | 0–100% | 0–200% (amplified) |
+
+Type past the slider's reach and it simply parks at its end while the real value
+is kept. Settings are stored under
+`Besiege_Data/Mods/Data/ClippyAssistant_<mod-id>/config/settings.txt`, and the
+same limits apply when editing that file by hand.
 
 ## What it says, and when
 

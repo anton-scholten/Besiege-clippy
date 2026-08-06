@@ -18,6 +18,18 @@ namespace ClippyAssistant
         private const string DirName = "config";
         private const string FileName = DirName + "/settings.txt";
 
+        // Hard limits, as opposed to the narrower ranges the options panel's
+        // sliders span. A slider has to trade reach for precision, so it covers
+        // the values people actually want; anything beyond that is reachable by
+        // typing into the box beside it, or by editing this file by hand. These
+        // are the bounds both routes are held to, so the two cannot disagree.
+        public const float MinTipInterval = 1f;
+        public const float MaxTipInterval = 86400f;      // a day
+        public const float MinScale = 0.1f;
+        public const float MaxScale = 10f;
+        public const float MinVolume = 0f;
+        public const float MaxVolume = 2f;               // 200%, i.e. amplified
+
         public bool Enabled = true;
         public string Character = "Clippo";
 
@@ -133,9 +145,9 @@ namespace ClippyAssistant
             {
                 Character = "Clippo";
             }
-            TipInterval = Mathf.Clamp(TipInterval, 15f, 600f);
-            Scale = Mathf.Clamp(Scale, 0.5f, 2.5f);
-            SoundVolume = Mathf.Clamp01(SoundVolume);
+            TipInterval = Mathf.Clamp(TipInterval, MinTipInterval, MaxTipInterval);
+            Scale = Mathf.Clamp(Scale, MinScale, MaxScale);
+            SoundVolume = Mathf.Clamp(SoundVolume, MinVolume, MaxVolume);
             AnchorX = Mathf.Clamp01(AnchorX);
             AnchorY = Mathf.Clamp01(AnchorY);
         }

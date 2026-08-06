@@ -79,9 +79,9 @@ namespace ClippyAssistant
         private UnityEngine.UI.Slider _intervalSlider;
         private UnityEngine.UI.Slider _sizeSlider;
         private UnityEngine.UI.Slider _volumeSlider;
-        private Text _volumeLabel;
-        private Text _intervalLabel;
-        private Text _sizeLabel;
+        private UnityEngine.UI.InputField _intervalInput;
+        private UnityEngine.UI.InputField _sizeInput;
+        private UnityEngine.UI.InputField _volumeInput;
         private Besiege.UI.Bridge.Option _characterOption;
         private bool _refreshing;
 
@@ -311,9 +311,9 @@ namespace ClippyAssistant
             _intervalSlider = null;
             _sizeSlider = null;
             _volumeSlider = null;
-            _intervalLabel = null;
-            _sizeLabel = null;
-            _volumeLabel = null;
+            _intervalInput = null;
+            _sizeInput = null;
+            _volumeInput = null;
             PanelVisible = false;
         }
 
@@ -620,23 +620,35 @@ namespace ClippyAssistant
 
             AddSeparator(ref y);
 
-            _intervalSlider = AddSliderRow(ref y, "Tip interval", 15f, 600f, _settings.TipInterval,
-                out _intervalLabel, delegate(float v)
+            // Each row: slider over the useful range, box for anything up to the
+            // setting's hard limits. Units live in the caption so the box holds a
+            // bare number and stays unambiguous to type into.
+            _intervalSlider = AddSliderRow(ref y, "Tip interval (s)",
+                15f, 600f,
+                AssistantSettings.MinTipInterval, AssistantSettings.MaxTipInterval,
+                5f, "0", 1f, _settings.TipInterval,
+                out _intervalInput, delegate(float v)
                 {
-                    _settings.TipInterval = Mathf.Round(v / 5f) * 5f;
+                    _settings.TipInterval = v;
                     CommitSettings();
                 });
-            _sizeSlider = AddSliderRow(ref y, "Size", 0.5f, 2.5f, _settings.Scale,
-                out _sizeLabel, delegate(float v)
+            _sizeSlider = AddSliderRow(ref y, "Size (x)",
+                0.5f, 2.5f,
+                AssistantSettings.MinScale, AssistantSettings.MaxScale,
+                0.05f, "0.00", 1f, _settings.Scale,
+                out _sizeInput, delegate(float v)
                 {
-                    _settings.Scale = Mathf.Round(v * 20f) / 20f;
+                    _settings.Scale = v;
                     ApplyScale();
                     CommitSettings();
                 });
-            _volumeSlider = AddSliderRow(ref y, "Volume", 0f, 1f, _settings.SoundVolume,
-                out _volumeLabel, delegate(float v)
+            _volumeSlider = AddSliderRow(ref y, "Volume (%)",
+                0f, 1f,
+                AssistantSettings.MinVolume, AssistantSettings.MaxVolume,
+                0.05f, "0", 100f, _settings.SoundVolume,
+                out _volumeInput, delegate(float v)
                 {
-                    _settings.SoundVolume = Mathf.Round(v * 20f) / 20f;
+                    _settings.SoundVolume = v;
                     CommitSettings();
                 });
 
@@ -776,49 +788,156 @@ namespace ClippyAssistant
             return toggle;
         }
 
-        /// <summary>Label, Besiege slider, and the live value on the right.</summary>
-        private UnityEngine.UI.Slider AddSliderRow(ref float y, string caption, float min, float max,
-                                                   float value, out Text valueLabel,
+        /// <summary>
+        /// Label, Besiege slider, and an editable box showing the value.
+        ///
+        /// The slider spans <paramref name="sliderMin"/>..<paramref name="sliderMax"/>
+        /// -- the range worth having fine control over -- while the box accepts
+        /// anything up to the setting's hard limits, which are wider. Typing a value
+        /// past the slider's reach is allowed; the slider simply parks at its end and
+        /// the real value is kept.
+        /// </summary>
+        private UnityEngine.UI.Slider AddSliderRow(ref float y, string caption,
+                                                   float sliderMin, float sliderMax,
+                                                   float hardMin, float hardMax,
+                                                   float step, string format, float displayScale,
+                                                   float value,
+                                                   out UnityEngine.UI.InputField valueInput,
                                                    Action<float> onChanged)
         {
             RectTransform row = NewRow(ref y, RowHeight);
             AddRowLabel(row, caption);
-            valueLabel = null;
+            valueInput = null;
 
             GameObject go = UIF.Spawn(UIF.SliderPrefab, row);
-            if (go == null)
+            UnityEngine.UI.Slider slider = go != null
+                ? go.GetComponent<UnityEngine.UI.Slider>()
+                : null;
+            if (go != null)
             {
-                return null;
+                go.name = caption;
+                UIF.Span(UIF.Rect(go), LabelFraction + 0.02f, 0.76f);
             }
-            go.name = caption;
-            UIF.Span(UIF.Rect(go), LabelFraction + 0.02f, 0.82f);
 
-            UnityEngine.UI.Slider slider = go.GetComponent<UnityEngine.UI.Slider>();
+            GameObject box = UIF.Spawn(UIF.InputFieldPrefab, row);
+            UnityEngine.UI.InputField input = box != null
+                ? box.GetComponent<UnityEngine.UI.InputField>()
+                : null;
+            if (box != null)
+            {
+                box.name = caption + " value";
+                UIF.Span(UIF.Rect(box), 0.78f, 1f);
+            }
+
+            Action<float> captured = onChanged;
+
             if (slider != null)
             {
-                slider.minValue = min;
-                slider.maxValue = max;
+                slider.minValue = sliderMin;
+                slider.maxValue = sliderMax;
                 slider.wholeNumbers = false;
-                slider.value = Mathf.Clamp(value, min, max);
+                slider.value = Mathf.Clamp(value, sliderMin, sliderMax);
 
-                Action<float> captured = onChanged;
                 if (captured != null)
                 {
                     slider.onValueChanged.AddListener(delegate(float v)
                     {
-                        if (!_refreshing) { captured(v); }
+                        if (_refreshing)
+                        {
+                            return;
+                        }
+                        // Snap only what the slider produces. A typed value is taken
+                        // as given -- rounding someone's "7" to "5" is obnoxious.
+                        float snapped = step > 0f ? Mathf.Round(v / step) * step : v;
+                        captured(Mathf.Clamp(snapped, hardMin, hardMax));
                     });
                 }
             }
 
-            GameObject text = UIF.Spawn(UIF.TextPrefab, row);
-            valueLabel = UIF.Caption(text, string.Empty, ButtonFontSize, TextAnchor.MiddleRight);
-            if (valueLabel != null)
+            if (input != null)
             {
-                valueLabel.raycastTarget = false;
-                UIF.Span(valueLabel.rectTransform, 0.84f, 1f);
+                if (input.textComponent != null)
+                {
+                    input.textComponent.alignment = TextAnchor.MiddleCenter;
+                }
+                input.characterValidation = UnityEngine.UI.InputField.CharacterValidation.Decimal;
+                input.characterLimit = 9;
+                input.text = FormatValue(value, format, displayScale);
+
+                if (captured != null)
+                {
+                    // onEndEdit, not onValueChanged: committing on every keystroke
+                    // would apply "1" while someone is still typing "150".
+                    input.onEndEdit.AddListener(delegate(string typed)
+                    {
+                        if (_refreshing)
+                        {
+                            return;
+                        }
+                        float parsed;
+                        if (TryParseValue(typed, displayScale, out parsed))
+                        {
+                            captured(Mathf.Clamp(parsed, hardMin, hardMax));
+                        }
+                        else
+                        {
+                            RefreshPanel();   // unparseable: put the real value back
+                        }
+                    });
+                }
+                valueInput = input;
             }
+
             return slider;
+        }
+
+        private static string FormatValue(float value, string format, float displayScale)
+        {
+            return (value * displayScale).ToString(format,
+                System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Reads a typed value leniently: a stray unit suffix, spaces, or a comma
+        /// used as the decimal separator should not lose someone's edit.
+        /// </summary>
+        private static bool TryParseValue(string typed, float displayScale, out float value)
+        {
+            value = 0f;
+            if (typed == null)
+            {
+                return false;
+            }
+
+            System.Text.StringBuilder cleaned = new System.Text.StringBuilder();
+            for (int i = 0; i < typed.Length; i++)
+            {
+                char c = typed[i];
+                if (char.IsDigit(c) || c == '.' || (c == '-' && cleaned.Length == 0))
+                {
+                    cleaned.Append(c);
+                }
+                else if (c == ',')
+                {
+                    cleaned.Append('.');
+                }
+            }
+            if (cleaned.Length == 0)
+            {
+                return false;
+            }
+
+            float parsed;
+            if (!float.TryParse(cleaned.ToString(),
+                                System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                out parsed))
+            {
+                return false;
+            }
+
+            value = displayScale != 0f ? parsed / displayScale : parsed;
+            return true;
         }
 
         private void AddActionRow(ref float y, string leftLabel, Action onLeft,
@@ -970,19 +1089,9 @@ namespace ClippyAssistant
             SetToggle(_autoTipsToggle, _settings.AutoTips);
             SetToggle(_soundToggle, _settings.Sound);
 
-            if (_intervalLabel != null)
-            {
-                _intervalLabel.text = Mathf.RoundToInt(_settings.TipInterval) + "s";
-            }
-            if (_sizeLabel != null)
-            {
-                _sizeLabel.text = _settings.Scale.ToString("0.00",
-                    System.Globalization.CultureInfo.InvariantCulture) + "x";
-            }
-            if (_volumeLabel != null)
-            {
-                _volumeLabel.text = Mathf.RoundToInt(_settings.SoundVolume * 100f) + "%";
-            }
+            SetInput(_intervalInput, _settings.TipInterval, "0", 1f);
+            SetInput(_sizeInput, _settings.Scale, "0.00", 1f);
+            SetInput(_volumeInput, _settings.SoundVolume, "0", 100f);
 
             SetSlider(_intervalSlider, _settings.TipInterval);
             SetSlider(_sizeSlider, _settings.Scale);
@@ -991,6 +1100,26 @@ namespace ClippyAssistant
             _refreshing = false;
 
             PopulateCharacterOption();
+        }
+
+        /// <summary>
+        /// Writes a value into a box, unless the player is currently typing in it.
+        /// Refreshes happen for all sorts of reasons -- a character change, another
+        /// control being touched -- and overwriting a half-typed number would be
+        /// maddening.
+        /// </summary>
+        private static void SetInput(UnityEngine.UI.InputField input, float value,
+                                     string format, float displayScale)
+        {
+            if (input == null || input.isFocused)
+            {
+                return;
+            }
+            string text = FormatValue(value, format, displayScale);
+            if (input.text != text)
+            {
+                input.text = text;
+            }
         }
 
         private static void SetToggle(Toggle toggle, bool on)
@@ -1003,9 +1132,16 @@ namespace ClippyAssistant
 
         private static void SetSlider(UnityEngine.UI.Slider slider, float value)
         {
-            if (slider != null && !Mathf.Approximately(slider.value, value))
+            if (slider == null)
             {
-                slider.value = value;
+                return;
+            }
+            // Compare against what the slider can actually hold: a typed value past
+            // its range would otherwise look "different" on every single refresh.
+            float shown = Mathf.Clamp(value, slider.minValue, slider.maxValue);
+            if (!Mathf.Approximately(slider.value, shown))
+            {
+                slider.value = shown;
             }
         }
 
