@@ -159,12 +159,85 @@ namespace ClippyAssistant
                 {
                     RefreshPanel();
                 }
+
+                AuditGraphics("character");
             }
             catch (Exception e)
             {
                 Log.Error("Could not build the assistant UI: " + e);
                 Destroy();
             }
+        }
+
+        /// <summary>
+        /// Reports anything of ours that would paint as an unintended white quad.
+        ///
+        /// A uGUI Image with no sprite, or a RawImage with no texture, does not
+        /// draw nothing -- it draws a solid rectangle the size of its
+        /// RectTransform. That is a bug when nobody chose it and a feature when
+        /// somebody did: UIFactory's own Panel is a spriteless Image tinted
+        /// Besiege's translucent dark, which is exactly how the speech bubble and
+        /// the options window get their backgrounds.
+        ///
+        /// So the test is not "has no sprite" -- that hid the bubble background the
+        /// first time round -- but "has no sprite AND is still the default opaque
+        /// white", which is the signature of a graphic nobody configured. Anything
+        /// merely suspicious is logged and left alone.
+        /// </summary>
+        private void AuditGraphics(string stage)
+        {
+            try
+            {
+                Graphic[] graphics = _host.GetComponentsInChildren<Graphic>(true);
+                for (int i = 0; i < graphics.Length; i++)
+                {
+                    Graphic g = graphics[i];
+                    if (g == null || !g.enabled || g.color.a <= 0.02f)
+                    {
+                        continue;
+                    }
+
+                    Image image = g as Image;
+                    RawImage raw = g as RawImage;
+
+                    // A RawImage is only ever used here for character frames, so
+                    // one without a texture is always a mistake.
+                    bool unintended = raw != null && raw.texture == null;
+
+                    // An Image with no sprite left at default white was never
+                    // deliberately styled; a tinted one was.
+                    if (!unintended && image != null && image.sprite == null)
+                    {
+                        Color c = image.color;
+                        unintended = c.a > 0.9f && c.r > 0.95f && c.g > 0.95f && c.b > 0.95f;
+                    }
+
+                    if (!unintended)
+                    {
+                        continue;
+                    }
+
+                    RectTransform rect = g.rectTransform;
+                    Log.Warn("Unstyled graphic would draw as a white rectangle: " +
+                             Path(g.transform) + " size " + rect.rect.width + "x" +
+                             rect.rect.height + " (" + stage + "). Hiding it.");
+                    g.enabled = false;
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not audit the assistant's graphics: " + e.Message);
+            }
+        }
+
+        private static string Path(Transform t)
+        {
+            string path = t.name;
+            for (Transform p = t.parent; p != null; p = p.parent)
+            {
+                path = p.name + "/" + path;
+            }
+            return path;
         }
 
         private void BuildCharacter()
@@ -476,13 +549,36 @@ namespace ClippyAssistant
                 return;
             }
 
-            // Tail sits in the bubble corner nearest the character.
-            _tail.anchorMin = _tail.anchorMax = new Vector2(onLeft ? 1f : 0f, above ? 0f : 1f);
-            _tail.pivot = new Vector2(0.5f, 0.5f);
-            _tail.anchoredPosition = new Vector2(onLeft ? -TailSize * 1.1f : TailSize * 1.1f,
-                                                 above ? TailSize * 0.35f : -TailSize * 0.35f);
-            // The triangle points down; flip it when the bubble sits below.
-            _tail.localScale = new Vector3(1f, above ? -1f : 1f, 1f);
+            // The tail straddles the bubble's edge rather than sitting inside it,
+            // which is how UIFactory places this same triangle on its tooltips:
+            // anchored to the edge with the pivot at the triangle's base, so the
+            // base lies on the edge and the body points outwards.
+            //
+            // Where along that edge is worked out from the actual geometry rather
+            // than a fixed fraction. The character sits at the origin of _root and
+            // the bubble is offset from it, so its position in the bubble's own
+            // width is just arithmetic -- and that is what makes the tail point at
+            // the assistant instead of merely near it.
+            float width = Mathf.Max(1f, _bubble.sizeDelta.x);
+            float height = Mathf.Max(1f, _bubble.sizeDelta.y);
+            float bubbleLeft = _bubble.anchoredPosition.x - _bubble.pivot.x * width;
+            float bubbleBottom = _bubble.anchoredPosition.y - _bubble.pivot.y * height;
+            float bubbleTop = bubbleBottom + height;
+
+            // Keep the tail clear of the rounded corners.
+            float margin = Mathf.Clamp01(TailSize * 0.9f / width);
+            float along = Mathf.Clamp((0f - bubbleLeft) / width, margin, 1f - margin);
+
+            // Which edge faces the character decides everything else.
+            bool characterAbove = 0f >= bubbleTop;
+
+            _tail.anchorMin = _tail.anchorMax = new Vector2(along, characterAbove ? 1f : 0f);
+            _tail.pivot = new Vector2(0.5f, 0f);
+            _tail.anchoredPosition = Vector2.zero;
+            _tail.sizeDelta = new Vector2(TailSize, TailSize);
+            // The sprite points up; mirroring about the base flips it to point down
+            // and moves the body to the other side of the edge in one go.
+            _tail.localScale = new Vector3(1f, characterAbove ? 1f : -1f, 1f);
         }
 
         // -- pointer handling --------------------------------------------------------
@@ -679,6 +775,7 @@ namespace ClippyAssistant
             }
 
             UIBuilder.SetSize(_window, WindowWidth, -y + TopBarHeight + WindowPadding);
+            AuditGraphics("options window");
         }
 
         /// <summary>
