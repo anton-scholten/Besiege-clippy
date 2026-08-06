@@ -40,7 +40,18 @@ namespace ClippyAssistant
 
         public static string SceneName { get; private set; }
 
-        /// <summary>Recomputes the context; returns true when it changed.</summary>
+        /// <summary>
+        /// Recomputes the context. Returns true only when the player has actually
+        /// gone somewhere else, i.e. the scene changed.
+        ///
+        /// Starting or stopping the simulation moves between Builder and Simulation
+        /// without leaving the scene, and that must not read as a change of place:
+        /// the caller treats one as "you are somewhere new", tearing down the bubble,
+        /// closing the options panel and resetting the animation. Doing that every
+        /// time the player hits simulate makes the assistant look like it restarts.
+        /// <see cref="Current"/> still tracks the simulation state, so tips continue
+        /// to come from the right pool.
+        /// </summary>
         public static bool Refresh()
         {
             string scene = "";
@@ -54,10 +65,10 @@ namespace ClippyAssistant
             }
 
             int context = Classify(scene);
-            bool changed = context != Current || scene != SceneName;
+            bool sceneChanged = scene != SceneName;
             Current = context;
             SceneName = scene;
-            return changed;
+            return sceneChanged;
         }
 
         private static int Classify(string scene)

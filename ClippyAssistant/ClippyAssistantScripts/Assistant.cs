@@ -484,9 +484,11 @@ namespace ClippyAssistant
 
             _fallbackEventSystem = UIBuilder.EnsureEventSystem(_fallbackEventSystem);
 
+            // Only fires when the scene changed. Starting the simulation is not a
+            // change of place, so the assistant carries on across it untouched.
             if (GameContext.Refresh())
             {
-                OnContextChanged();
+                OnSceneChanged();
             }
 
             HandleHotkeys();
@@ -504,7 +506,12 @@ namespace ClippyAssistant
             _settings.SaveIfDirty();
         }
 
-        private void OnContextChanged()
+        /// <summary>
+        /// The player has gone somewhere else: drop whatever was being said, put the
+        /// options panel away, and give the new place a moment before speaking up.
+        /// Deliberately not called for a simulation toggle -- see GameContext.Refresh.
+        /// </summary>
+        private void OnSceneChanged()
         {
             _view.SetBubbleVisible(false);
             _view.SetPanelVisible(false);
