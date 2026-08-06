@@ -26,3 +26,18 @@ think | Momentum is stored work. A short run-up beats a bigger engine surprising
 Tab hides the interface if you want a clean view of the carnage.
 F12 grabs a screenshot without stopping the run.
 alert | Falling from a great height destroys blocks. Parachutes and springs both count as landing gear.
+
+# Tagged tips. These are ordinary simulation tips, but the tags let them be
+# picked out when the matching thing is actually happening -- see Tips/README.md.
+@mood = alert
+@topics = fire
+Burning blocks keep burning until they are destroyed or doused. Detaching them early limits the damage.
+think | Fire climbs. A burning wheel under the machine will take the whole chassis with it.
+@topics = damage
+Losing blocks mid-run usually means a joint let go, not that the block was weak.
+think | If the same part always breaks first, it is carrying more load than it looks like it is.
+@topics = destruction
+celebrate | Structures collapse once enough of the supports are gone. Aim low.
+@topics = npc
+Villagers scatter when the ground shakes. Cut them off rather than chasing them.
+@topics =

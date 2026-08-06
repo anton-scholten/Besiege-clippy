@@ -40,7 +40,10 @@ for tool in besiegecc monohost; do
 done
 
 "$BUILD_DIR/besiegecc" -target:exe -out:"$BUILD_DIR/tests.exe" -lib:"$MANAGED" \
-    -r:UnityEngine.dll -r:System.dll \
-    "$SRC_DIR/Json.cs" "$SRC_DIR/AnimationClip.cs" "$REPO_DIR/tools/tests/AnimatorTests.cs" >/dev/null
+    -r:UnityEngine.dll -r:System.dll -r:Assembly-CSharp.dll \
+    "$SRC_DIR/Json.cs" "$SRC_DIR/AnimationClip.cs" "$SRC_DIR/TipTopics.cs" \
+    "$SRC_DIR/TipLibrary.cs" "$SRC_DIR/CharacterPack.cs" "$SRC_DIR/AgentPack.cs" \
+    "$SRC_DIR/TextConfig.cs" "$SRC_DIR/Log.cs" \
+    "$REPO_DIR/tools/tests/AnimatorTests.cs" "$REPO_DIR/tools/tests/TopicTests.cs" >/dev/null
 
 TARGET_ASM="$BUILD_DIR/tests.exe" "$BUILD_DIR/monohost"

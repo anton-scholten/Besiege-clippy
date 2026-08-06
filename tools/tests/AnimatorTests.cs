@@ -92,6 +92,9 @@ public class AnimTest {
         for (int i = 0; i < 50; i++) d.Update(0.05f);
         Check("looping clip keeps running", !d.Finished);
 
+        Console.WriteLine();
+        fails += TopicTests.Run();
+
         Console.WriteLine(fails == 0 ? "\nALL PASS" : "\n" + fails + " FAILURE(S)");
         Environment.Exit(fails == 0 ? 0 : 1);
     }

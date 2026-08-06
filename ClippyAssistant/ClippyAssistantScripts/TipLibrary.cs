@@ -15,10 +15,57 @@ namespace ClippyAssistant
         // game down with a SIGABRT before it can report any error.
         public int Emotion = Mood.Talk;
 
+        /// <summary>Topics this tip was explicitly tagged with; never null.</summary>
+        public string[] Topics = EmptyTopics;
+
+        private static readonly string[] EmptyTopics = new string[0];
+
+        // An explicit tag is a stronger signal than the text happening to mention
+        // something, so the two score differently.
+        private const float TaggedScore = 1f;
+        private const float MentionedScore = 0.55f;
+
         public Tip(string text, int emotion)
         {
             Text = text;
             Emotion = emotion;
+        }
+
+        /// <summary>
+        /// How well this tip answers a topic. Zero means it does not.
+        ///
+        /// A "block:&lt;name&gt;" topic also matches a tip whose text simply names
+        /// that block -- tips already write block names out ("The PIN BLOCK freezes
+        /// blocks in place"), so the shipped tips became block-aware without anyone
+        /// having to tag a hundred lines by hand.
+        /// </summary>
+        public float ScoreFor(string topic)
+        {
+            if (topic == null || topic.Length == 0)
+            {
+                return 0f;
+            }
+
+            for (int i = 0; i < Topics.Length; i++)
+            {
+                if (string.Equals(Topics[i], topic, StringComparison.OrdinalIgnoreCase))
+                {
+                    return TaggedScore;
+                }
+            }
+
+            if (Text != null && topic.Length > 6 &&
+                topic.StartsWith("block:", StringComparison.OrdinalIgnoreCase))
+            {
+                string name = topic.Substring(6);
+                if (name.Length >= 3 &&
+                    Text.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return MentionedScore;
+                }
+            }
+
+            return 0f;
         }
     }
 
@@ -102,7 +149,8 @@ namespace ClippyAssistant
             return library;
         }
 
-        private void ParseFile(string fileName, string content)
+        /// <summary>Parses one tip file. Public so it can be exercised without ModIO.</summary>
+        public void ParseFile(string fileName, string content)
         {
             string pool = fileName;
             int dot = pool.LastIndexOf('.');
@@ -112,6 +160,7 @@ namespace ClippyAssistant
             }
 
             int defaultMood = Mood.Talk;
+            string[] defaultTopics = new string[0];
             string[] lines = content.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
 
             for (int i = 0; i < lines.Length; i++)
@@ -127,34 +176,52 @@ namespace ClippyAssistant
                 {
                     pool = line.Substring(1, line.Length - 2).Trim();
                     defaultMood = Mood.Talk;
+                    defaultTopics = new string[0];
                     continue;
                 }
 
-                // @mood = idea sets the default mood for the rest of the section.
+                // @mood = idea       default mood for the lines that follow
+                // @topics = fire, npc  default topics for the lines that follow
                 if (line[0] == '@')
                 {
                     int eq = line.IndexOf('=');
-                    if (eq > 0 && line.Substring(1, eq - 1).Trim().ToLowerInvariant() == "mood")
+                    if (eq > 0)
                     {
-                        defaultMood = CharacterPack.MoodFromString(
-                            line.Substring(eq + 1).Trim(), defaultMood);
+                        string key = line.Substring(1, eq - 1).Trim().ToLowerInvariant();
+                        string value = line.Substring(eq + 1).Trim();
+                        if (key == "mood")
+                        {
+                            defaultMood = CharacterPack.MoodFromString(value, defaultMood);
+                        }
+                        else if (key == "topic" || key == "topics")
+                        {
+                            defaultTopics = SplitTopics(value);
+                        }
                     }
                     continue;
                 }
 
                 int mood = defaultMood;
+                string[] topics = defaultTopics;
                 string text = line;
 
-                // "mood | text", but only when the prefix really is a mood word --
-                // this keeps a stray '|' inside tip text from being misread.
+                // "mood | text", or "mood+topic+topic | text", or "+topic | text".
+                // Only treated as a prefix when it really parses as one, so a stray
+                // '|' inside tip text is not misread as a separator.
                 int bar = line.IndexOf('|');
                 if (bar > 0)
                 {
-                    int parsed;
-                    if (CharacterPack.TryParseMood(line.Substring(0, bar), out parsed))
+                    int parsedMood;
+                    string[] parsedTopics;
+                    if (TryParsePrefix(line.Substring(0, bar), defaultMood,
+                                       out parsedMood, out parsedTopics))
                     {
-                        mood = parsed;
+                        mood = parsedMood;
                         text = line.Substring(bar + 1).Trim();
+                        if (parsedTopics.Length > 0)
+                        {
+                            topics = Merge(defaultTopics, parsedTopics);
+                        }
                     }
                 }
 
@@ -164,8 +231,118 @@ namespace ClippyAssistant
                     continue;
                 }
 
-                Add(pool, new Tip(text, mood));
+                Tip tip = new Tip(text, mood);
+                tip.Topics = topics;
+                Add(pool, tip);
             }
+        }
+
+        /// <summary>
+        /// Reads a "mood+topic+topic" prefix. Succeeds only if every part is either
+        /// a mood word (the first part, optionally empty) or a bare topic token, so
+        /// ordinary prose before a '|' is left alone as tip text.
+        /// </summary>
+        private static bool TryParsePrefix(string prefix, int defaultMood,
+                                           out int mood, out string[] topics)
+        {
+            mood = defaultMood;
+            topics = new string[0];
+
+            prefix = prefix.Trim();
+            if (prefix.Length == 0)
+            {
+                return false;
+            }
+
+            string[] parts = prefix.Split('+');
+            List<string> found = new List<string>();
+
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string part = parts[i].Trim();
+                if (i == 0)
+                {
+                    // First part is the mood, and may be empty as in "+fire | ...".
+                    if (part.Length == 0)
+                    {
+                        if (parts.Length == 1)
+                        {
+                            return false;
+                        }
+                        continue;
+                    }
+                    int parsed;
+                    if (!CharacterPack.TryParseMood(part, out parsed))
+                    {
+                        return false;
+                    }
+                    mood = parsed;
+                    continue;
+                }
+
+                if (!IsTopicToken(part))
+                {
+                    return false;
+                }
+                found.Add(part);
+            }
+
+            topics = found.ToArray();
+            return true;
+        }
+
+        /// <summary>A topic is one word: letters, digits, ':', '-' or '_'.</summary>
+        private static bool IsTopicToken(string s)
+        {
+            if (s == null || s.Length == 0)
+            {
+                return false;
+            }
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (!char.IsLetterOrDigit(c) && c != ':' && c != '-' && c != '_')
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static string[] SplitTopics(string value)
+        {
+            if (value == null || value.Trim().Length == 0)
+            {
+                return new string[0];
+            }
+            string[] parts = value.Split(',');
+            List<string> topics = new List<string>();
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string part = parts[i].Trim();
+                if (part.Length > 0)
+                {
+                    topics.Add(part);
+                }
+            }
+            return topics.ToArray();
+        }
+
+        private static string[] Merge(string[] a, string[] b)
+        {
+            if (a.Length == 0)
+            {
+                return b;
+            }
+            List<string> all = new List<string>(a);
+            for (int i = 0; i < b.Length; i++)
+            {
+                if (!all.Contains(b[i]))
+                {
+                    all.Add(b[i]);
+                }
+            }
+            return all.ToArray();
         }
 
         private void Add(string pool, Tip tip)
@@ -184,6 +361,20 @@ namespace ClippyAssistant
         /// Returns null when the pool is empty or unknown.
         /// </summary>
         public Tip Next(string pool)
+        {
+            return Next(pool, null);
+        }
+
+        /// <summary>
+        /// Next tip from a pool, biased towards whatever is currently interesting.
+        ///
+        /// The shuffle bag still decides the running order, so every tip is seen
+        /// before any repeats. What <paramref name="topics"/> does is let a relevant
+        /// tip jump the queue: if something in the bag speaks to what just happened,
+        /// it is usually pulled out early. Usually, not always -- an assistant that
+        /// comments on every single event is worse than one that sometimes does.
+        /// </summary>
+        public Tip Next(string pool, TipTopics topics)
         {
             List<Tip> tips;
             if (pool == null || !_pools.TryGetValue(pool, out tips) || tips.Count == 0)
@@ -217,10 +408,62 @@ namespace ClippyAssistant
                 _bags[pool] = bag;
             }
 
-            int index = bag[bag.Count - 1];
-            bag.RemoveAt(bag.Count - 1);
+            int slot = bag.Count - 1;
+
+            int relevant = BestMatch(tips, bag, topics);
+            if (relevant >= 0 && _random.NextDouble() < BiasChance)
+            {
+                slot = relevant;
+            }
+
+            int index = bag[slot];
+            bag.RemoveAt(slot);
             _lastServed[pool] = index;
             return tips[index];
+        }
+
+        /// <summary>
+        /// How often a relevant tip is allowed to jump the queue. Not 1.0 on
+        /// purpose: an assistant that pounces on every event is exhausting.
+        /// </summary>
+        private const double BiasChance = 0.75;
+
+        /// <summary>
+        /// Position in the bag of the tip that best answers the live topics, or -1
+        /// when nothing in the bag is relevant. Ties go to the tip the bag would
+        /// have reached soonest anyway.
+        /// </summary>
+        private static int BestMatch(List<Tip> tips, List<int> bag, TipTopics topics)
+        {
+            if (topics == null || !topics.Any)
+            {
+                return -1;
+            }
+
+            List<string> names = topics.Names();
+            int bestSlot = -1;
+            float bestScore = 0f;
+
+            for (int slot = bag.Count - 1; slot >= 0; slot--)
+            {
+                Tip tip = tips[bag[slot]];
+                float score = 0f;
+                for (int i = 0; i < names.Count; i++)
+                {
+                    float match = tip.ScoreFor(names[i]);
+                    if (match > 0f)
+                    {
+                        score += match * topics.WeightOf(names[i]);
+                    }
+                }
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestSlot = slot;
+                }
+            }
+
+            return bestSlot;
         }
 
         private void Shuffle(List<int> list)

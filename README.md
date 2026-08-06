@@ -93,8 +93,31 @@ content is written against Besiege's actual default keybindings and block names
 (pulled from the game's `Controls.xml` and its English localisation file), so the
 advice is accurate rather than generic.
 
+**Tips follow what you're doing.** Things that happen raise a *topic*, and a tip
+matching a live topic usually jumps the queue — place a flamethrower and the next
+tip is likely to be about flamethrowers; set your machine alight and it will have
+something to say about fire. Interest decays with a 50-second half-life, so it
+fades rather than sticking.
+
+| Topic | Raised by |
+| --- | --- |
+| `block:<name>` | placing that block |
+| `fire` | your machine, or something in the level, catching fire |
+| `damage` | shedding blocks mid-run |
+| `destruction` | your machine or a level object destroyed |
+| `npc` | a villager, animal or soldier killed |
+
+Block topics match a tip that merely *names* the block, so the tips written
+before this existed became context-aware without being retagged. Fire, casualties
+and damage have no mod-loader events behind them — they're polled off
+`Block.IsBurning` and `Entity.IsDestroyed` twice a second while simulating.
+
+The bias is deliberately not absolute (about three times in four): an assistant
+that comments on everything you do is worse than one that sometimes does.
+
 Editing any of these files needs no rebuild — hit **Reload pack + tips** in the
-options panel.
+options panel. Format and the full topic list:
+[`ClippyAssistant/Tips/README.md`](ClippyAssistant/Tips/README.md).
 
 ## Swapping the character
 

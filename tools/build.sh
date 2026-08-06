@@ -101,10 +101,12 @@ echo "UI Factory: $UIFACTORY"
 
 mkdir -p "$BUILD_DIR"
 HOST="$BUILD_DIR/besiegecc"
-if [[ ! -x "$HOST" || "$REPO_DIR/tools/besiegecc.c" -nt "$HOST" ]]; then
-    echo "Building compiler host..."
-    gcc -O1 -o "$HOST" "$REPO_DIR/tools/besiegecc.c" -ldl
-fi
+for tool in besiegecc monohost; do
+    if [[ ! -x "$BUILD_DIR/$tool" || "$REPO_DIR/tools/$tool.c" -nt "$BUILD_DIR/$tool" ]]; then
+        echo "Building $tool host..."
+        gcc -O1 -o "$BUILD_DIR/$tool" "$REPO_DIR/tools/$tool.c" -ldl
+    fi
+done
 
 if pgrep -x Besiege >/dev/null 2>&1 || pgrep -f 'Besiege\.x86' >/dev/null 2>&1; then
     echo "Note: Besiege appears to be running. The build itself is fine, but the"
@@ -144,6 +146,30 @@ EOF
     echo >&2 "  TMPDIR=${TMPDIR:-unset}  MONO_PATH=${MONO_PATH:-unset}  LANG=${LANG:-unset}"
     echo >&2 "  free memory: $(free -h 2>/dev/null | awk '/^Mem:/{print $7" available of "$2}' || echo unknown)"
     exit $rc
+fi
+
+# Compiling cleanly says nothing about whether the mod loader will accept the
+# result: it also scans for blacklisted namespaces and refuses the whole assembly
+# over a single reference. `e.GetType().Name` is enough to fail, because Type.Name
+# is declared on System.Reflection.MemberInfo. Catch that here, not at launch.
+BLACKLIST="$BUILD_DIR/blacklist.exe"
+if [[ ! -f "$BLACKLIST" || "$REPO_DIR/tools/tests/BlacklistCheck.cs" -nt "$BLACKLIST" ]]; then
+    "$HOST" -target:exe -out:"$BLACKLIST" -lib:"$MANAGED" -r:System.dll \
+        "$REPO_DIR/tools/tests/BlacklistCheck.cs" >/dev/null 2>&1
+fi
+if [[ -f "$BLACKLIST" ]]; then
+    set +e
+    TARGET_ASM="$BLACKLIST" "$BUILD_DIR/monohost" "$TMP_OUT" \
+        "$UIFACTORY/Besiege.UI.dll" "$UIFACTORY/Besiege.UI.Bridge.dll"
+    scan_rc=$?
+    set -e
+    if [[ $scan_rc -ne 0 ]]; then
+        echo >&2
+        echo >&2 "Refusing to install an assembly Besiege would reject."
+        exit 1
+    fi
+else
+    echo "(blacklist checker unavailable; skipping that check)" >&2
 fi
 
 if [[ $CHECK_ONLY -eq 1 ]]; then

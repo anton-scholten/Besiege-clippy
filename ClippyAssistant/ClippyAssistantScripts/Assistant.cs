@@ -45,6 +45,10 @@ namespace ClippyAssistant
         private string _queuedPool;
         private float _queuedAt;
 
+        /// <summary>What the assistant is currently interested in talking about.</summary>
+        private readonly TipTopics _topics = new TipTopics();
+        private readonly LevelWatch _watch = new LevelWatch();
+
         private readonly Dictionary<string, float> _eventCooldown =
             new Dictionary<string, float>();
 
@@ -247,12 +251,32 @@ namespace ClippyAssistant
         private void HandleSimulationToggle(bool simulating)
         {
             GameContext.Simulating = simulating;
+            _watch.Reset();
             QueueEventTip(simulating ? "simulation.start" : "simulation.stop");
         }
 
         private void HandleMachineDestroyed()
         {
+            _topics.Note("destruction", 2f);
+            _topics.Note("machine", 1f);
             QueueEventTip("machine.destroyed");
+        }
+
+        /// <summary>Raises interest in the kind of block this is.</summary>
+        private void NoteBlock(Modding.Blocks.Block block, float weight)
+        {
+            try
+            {
+                if (block != null && block.Prefab != null &&
+                    !string.IsNullOrEmpty(block.Prefab.Name))
+                {
+                    _topics.Note("block:" + block.Prefab.Name, weight);
+                }
+            }
+            catch (Exception)
+            {
+                // Prefab info is not always reachable; a missing topic is harmless.
+            }
         }
 
         private void HandleBlockPlaced(Modding.Blocks.Block block)
@@ -261,6 +285,10 @@ namespace ClippyAssistant
             {
                 return;
             }
+
+            // Whatever the player just reached for is what they are thinking about,
+            // so a tip about that block becomes likelier for the next minute or so.
+            NoteBlock(block, 1f);
 
             _blocksPlaced++;
             if (_blocksPlaced == 1)
@@ -333,10 +361,10 @@ namespace ClippyAssistant
 
         private void ShowFromPool(string pool)
         {
-            Tip tip = _tips.Next(pool);
+            Tip tip = _tips.Next(pool, _topics);
             if (tip == null && pool != GameContext.PoolFor(GameContext.Current))
             {
-                tip = _tips.Next(GameContext.PoolFor(GameContext.Current));
+                tip = _tips.Next(GameContext.PoolFor(GameContext.Current), _topics);
             }
             if (tip != null)
             {
@@ -490,6 +518,12 @@ namespace ClippyAssistant
             {
                 OnSceneChanged();
             }
+
+            // Interest fades, so a block placed a minute ago stops steering what
+            // gets said. Runs whether or not the assistant is on screen, so it does
+            // not come back from a hidden stretch still fixated on old news.
+            _topics.Decay(Time.unscaledDeltaTime);
+            _watch.Poll(Now, GameContext.Simulating, _topics, QueueEventTip);
 
             HandleHotkeys();
 

@@ -71,3 +71,25 @@ Someone joined. Two machines are exactly twice as unpredictable as one.
 [player.leave]
 @mood = talk
 They left. More castle for you.
+
+[machine.fire]
+@mood = alert
+@topics = fire, machine
+It looks like your machine is on fire.\nWould you like help with that?
+Fire spreads along connected blocks. Cutting the burning section loose saves the rest.
+Wooden blocks burn. Metal ones do not, which is worth remembering when you build near flame.
+think | Water blocks put fires out, and so does dropping the burning part in a lake.
+
+[level.fire]
+@mood = celebrate
+@topics = fire, level
+Something out there is burning nicely.
+Fire spreads between nearby objects. Start one in the right place and the level does the rest.
+think | Burning a structure down counts as destroying it, and it is usually cheaper than ramming it.
+
+[npc.died]
+@mood = sad
+@topics = npc, destruction
+sad | Someone did not survive that.
+celebrate | Casualties are, technically, progress.
+Villagers panic and run once things start breaking. Herding them is harder than catching them.

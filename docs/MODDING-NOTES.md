@@ -153,6 +153,31 @@ is plain text** — a mod cannot parse its own XML, only the loader can (via
 
 `System.Globalization`, `System.Text` and `System.Linq` are all fine.
 
+### `Type.Name` is System.Reflection
+
+The blacklist is enforced per *member*, not per `using`, and the message names the
+member rather than your code's intent:
+
+```
+[Security] You are not allowed to use
+System.String System.Reflection.MemberInfo::get_Name()
+(used in ... LevelWatch::PollEntities(...))
+[Security] Not loading .../ClippyAssistantScripts.dll
+Assembly for Clippy Assistant did not validate, not loading it!
+```
+
+The culprit was `e.GetType().Name` in a log line. `Type` derives from
+`MemberInfo`, so `Type.Name` *is* `System.Reflection.MemberInfo.get_Name`, and one
+of those in one method rejects the entire assembly. `e.Message` is fine.
+`typeof(X)` as an argument is also fine — that is `ldtoken`, not a MemberInfo call.
+
+Compiling proves nothing about this, so `tools/build.sh` runs
+`tools/tests/BlacklistCheck.cs` over every build: it walks the IL, resolves each
+member reference and fails the build on a forbidden one, printing the member and
+the method that used it. Note it reproduces the rules from this document rather
+than calling the game's `AssemblyScanner` — that class is public, but it segfaults
+outside a Unity player, so it cannot be driven from a command-line host.
+
 ## APIs used here
 
 | API | Used for |

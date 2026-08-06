@@ -35,3 +35,11 @@ With Advanced Building on: Ctrl+A selects all, Ctrl+I inverts the selection, Ctr
 alert | Block count costs you frames, not points. A machine that lags is a machine that will lose a race.
 Symmetry is your friend. Mirror the left half rather than eyeballing the right one.
 talk | Save often. The game keeps one machine per level, and "one" includes the broken one.
+
+# Tagged tips: shown preferentially when the matching topic is live.
+@mood = think
+@topics = fire
+FLAMETHROWERS need fuel and a key bound. They also set your own machine alight if you mount them facing inward.
+@topics = damage
+alert | If a machine keeps shedding blocks, the fix is usually a brace, not a stronger block.
+@topics =
