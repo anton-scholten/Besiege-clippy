@@ -32,6 +32,10 @@ namespace ClippyAssistant
         // Animation state.
         private readonly Animator _animator = new Animator();
         private AnimationFrame _lastDrawnFrame;
+
+        /// <summary>The clip the player pinned in the options panel, or null.</summary>
+        private AnimationClip _pinnedClip;
+
         private AudioSource _voice;
         private int _mood = Mood.Idle;
         private bool _moodIsOneShot;
@@ -185,6 +189,19 @@ namespace ClippyAssistant
             }
 
             _pack = pack;
+
+            // A pinned animation belongs to the character it was picked from.
+            // Clippy's animations are not Bonzi's, so a name the new pack does not
+            // have goes back to automatic rather than sitting there doing nothing.
+            _pinnedClip = null;
+            if (_settings.HasPinnedAnimation &&
+                _pack.GetByName(_settings.Animation.Trim()) == null)
+            {
+                _settings.Animation = "";
+                _settings.AnimationFrame = 0;
+                _settings.MarkDirty();
+            }
+
             _view.Build(_pack);
             _view.SetInstalledCharacters(CharacterPack.ListInstalled());
             SetMood(Mood.Idle, false);
@@ -507,8 +524,88 @@ namespace ClippyAssistant
             }
         }
 
+        /// <summary>
+        /// Drives the animation the player picked in the options panel, in place of
+        /// the mood machine. Returns false when nothing is pinned, or when the pack
+        /// has no animation by that name -- a pinned name outlives a change of
+        /// character, and Clippy's animations are not Bonzi's.
+        ///
+        /// Everything else carries on as normal: tips still arrive, the bubble still
+        /// opens. Only which pictures are drawn is taken over.
+        /// </summary>
+        private bool UpdatePinnedAnimation()
+        {
+            AnimationClip clip = _settings.HasPinnedAnimation && _pack != null
+                ? _pack.GetByName(_settings.Animation.Trim())
+                : null;
+            if (clip == null)
+            {
+                // Coming back to automatic: the mood on screen is whatever was
+                // frozen, so restart the one that actually applies now.
+                if (_pinnedClip != null)
+                {
+                    _pinnedClip = null;
+                    SetMood(BaseMood, false);
+                }
+                return false;
+            }
+
+            // Against the animator's clip, not the remembered one: a tip arriving
+            // still calls SetMood, which starts the mood's animation underneath us.
+            // Taking the animator back every time keeps what is stepping and what is
+            // being drawn the same clip.
+            _pinnedClip = clip;
+            if (_animator.Clip != clip)
+            {
+                _lastDrawnFrame = null;
+                _animator.Play(clip);
+            }
+
+            // A frame chosen by hand is held still. The animator is left alone
+            // rather than stepped and ignored, so that going back to repeat picks up
+            // from a sensible place instead of wherever it wandered to unseen.
+            int frame = _settings.AnimationFrame;
+            if (frame > 0)
+            {
+                AnimationFrame held = clip.Frames[Mathf.Min(frame, clip.FrameCount) - 1];
+                if (held != _lastDrawnFrame)
+                {
+                    _lastDrawnFrame = held;
+                    _view.SetFrame(clip, held);
+                }
+                return true;
+            }
+
+            _animator.Update(Time.unscaledDeltaTime);
+
+            AnimationFrame current = _animator.Current;
+            if (current != null && current != _lastDrawnFrame)
+            {
+                _lastDrawnFrame = current;
+                _view.SetFrame(clip, current);
+                PlayFrameSound(current);
+            }
+
+            // On repeat. An agent animation that waits on its last frame is asked to
+            // exit so it plays its designed way out, then starts again.
+            if (_animator.Waiting)
+            {
+                _animator.RequestExit();
+            }
+            else if (_animator.Finished)
+            {
+                _animator.Play(clip);
+            }
+            return true;
+        }
+
         private void UpdateAnimation()
         {
+            if (UpdatePinnedAnimation())
+            {
+                return;
+            }
+
             if (_animator.Clip == null)
             {
                 SetMood(_mood, _moodIsOneShot);

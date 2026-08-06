@@ -108,6 +108,18 @@ namespace ClippyAssistant
         private Dictionary<string, Modding.ModAudioClip> _sounds =
             new Dictionary<string, Modding.ModAudioClip>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>
+        /// Every animation the pack has, by name, whether or not a mood uses it.
+        ///
+        /// The mood table is a selection: an agent with eighty animations might have
+        /// twenty of them mapped, and the rest are just as real. This is what the
+        /// options panel offers when the player wants to pick one by hand.
+        /// </summary>
+        private readonly Dictionary<string, AnimationClip> _byName =
+            new Dictionary<string, AnimationClip>(StringComparer.OrdinalIgnoreCase);
+
+        private readonly List<string> _names = new List<string>();
+
         private static readonly System.Random Random = new System.Random();
 
         private static List<AnimationClip>[] NewTable()
@@ -182,6 +194,41 @@ namespace ClippyAssistant
         public void AssignClips(List<AnimationClip>[] table)
         {
             _clips = table != null ? table : NewTable();
+        }
+
+        /// <summary>
+        /// Records a clip under its own name, so it can be asked for directly.
+        /// Ignores a name already taken: two animations with one name would be
+        /// indistinguishable in the picker anyway.
+        /// </summary>
+        public void RegisterNamed(AnimationClip clip)
+        {
+            if (clip == null || string.IsNullOrEmpty(clip.Name) || clip.FrameCount == 0 ||
+                _byName.ContainsKey(clip.Name))
+            {
+                return;
+            }
+            _byName[clip.Name] = clip;
+            _names.Add(clip.Name);
+            _names.Sort(StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Every animation name the pack offers, in alphabetical order. The list is
+        /// reused between calls -- do not mutate it.
+        /// </summary>
+        public List<string> AnimationNames
+        {
+            get { return _names; }
+        }
+
+        /// <summary>One named animation, or null if the pack has no such thing.</summary>
+        public AnimationClip GetByName(string name)
+        {
+            AnimationClip clip;
+            return !string.IsNullOrEmpty(name) && _byName.TryGetValue(name, out clip)
+                ? clip
+                : null;
         }
 
         /// <summary>
@@ -374,6 +421,7 @@ namespace ClippyAssistant
                 if (clip != null)
                 {
                     _clips[mood].Add(clip);
+                    RegisterNamed(clip);
                 }
             }
             return true;

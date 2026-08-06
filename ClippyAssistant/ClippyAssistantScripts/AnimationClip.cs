@@ -55,6 +55,29 @@ namespace ClippyAssistant
         {
             get { return Frames.Length; }
         }
+
+        /// <summary>
+        /// Frames up to and including the last one that actually draws something.
+        ///
+        /// Nearly every clippy.js animation ends on an empty frame of zero duration
+        /// -- an end marker, not a picture -- and a frame with no images never
+        /// replaces what is on screen. Offering those in the frame picker would mean
+        /// a frame number that visibly does nothing, so the picker stops here.
+        /// </summary>
+        public int DrawnFrameCount
+        {
+            get
+            {
+                for (int i = Frames.Length - 1; i >= 0; i--)
+                {
+                    if (Frames[i].Overlays.Length > 0)
+                    {
+                        return i + 1;
+                    }
+                }
+                return Frames.Length;
+            }
+        }
     }
 
     /// <summary>

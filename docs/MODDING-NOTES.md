@@ -595,6 +595,12 @@ a hand-mixed panel never looked transparent enough.
   `Make.OnReady(package, action)`.
 - **`Option.onValueChanged` is `UnityEvent<int>`**, not `<string>`, despite
   `Option.Value` being a string. It reports the index.
+- **`Option.options` is a plain field, and assigning it does not redraw the
+  label.** Only `Index`'s setter writes `label.text`, so a new list has to be
+  followed by `option.Index = index` *even when the index has not changed* —
+  otherwise the control keeps showing the placeholder the prefab was authored
+  with ("Option A"), which looks exactly like a list that failed to load. Note
+  that setting `Index` also fires `onValueChanged`, so guard against reentry.
 - **Text on prefabs carries a `Translator`**, which rewrites the text when the
   language changes. Remove it from any label you set yourself.
 - **`Make.ScreenCanvas` is recreated on every scene change.** A persistent

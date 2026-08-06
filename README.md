@@ -56,8 +56,8 @@ rebindable in Besiege's own controls screen. `Ctrl+J` and `Ctrl+L` are unused by
 the base game (`Ctrl+K` is the console, `Ctrl+H` is mod reload).
 
 The options panel covers size, tip frequency, volume, which character is active,
-and whether the assistant appears in menus / the builder / simulation
-independently.
+which animation it plays, and whether the assistant appears in menus / the
+builder / simulation independently.
 
 The character and its speech bubble are sized separately, and neither multiplies
 the other — a large character with ordinary-sized text, or a small one with text
@@ -76,6 +76,19 @@ limits, which are wider:
 
 Type past the slider's reach and it simply parks at its end while the real value
 is kept.
+
+**Pick an animation yourself.** The **Animation** selector is on *Auto* by
+default, which is the assistant choosing for itself as it always has. Pick any
+animation the character has — the mod's own packs name theirs after the moods,
+the classic agents bring dozens — and it plays that one on repeat instead. A
+**Frame** slider appears underneath it: leave it at `0` to watch the animation
+run, or pick a frame to stand the assistant still on it. Back to *Auto* and the
+slider goes away along with the pose.
+
+Tips still arrive and the bubble still opens while an animation is pinned; only
+the pictures are taken over. The choice belongs to the character it was made
+for, so switching character returns you to *Auto* rather than hunting for a name
+the new one has never heard of.
 
 **Say something of your own.** There's a text box in the options panel: type a
 message and the assistant holds it up and keeps the bubble open indefinitely —

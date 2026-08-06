@@ -153,6 +153,13 @@ namespace ClippyAssistant
             pack.AssignClips(BuildMoodTable(clips, dir, folder));
             pack.AssignSounds(LoadSounds(dir, folder));
 
+            // Every animation, not just the ones a mood claimed: the options panel
+            // lets the player pick any of them by name.
+            foreach (KeyValuePair<string, AnimationClip> entry in clips)
+            {
+                pack.RegisterNamed(entry.Value);
+            }
+
             Log.Info("Loaded clippy.js agent '" + folder + "': " + clips.Count + " animations, " +
                      overlayCount + " overlay(s), frame " + frameWidth + "x" + frameHeight);
             return true;

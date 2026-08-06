@@ -128,6 +128,37 @@ public class AnimTest {
         for (int i = 0; i < 50; i++) d.Update(0.05f);
         Check("looping clip keeps running", !d.Finished);
 
+        // --- the frame picker's range and the pack's named animations -----------
+        // The options panel offers a frame number per animation. A blank end frame
+        // draws nothing, so offering it would be a number that visibly does nothing.
+        Check("frame picker stops before a blank end frame", held.DrawnFrameCount == 2);
+        Check("and covers a clip that has no blank frames", grid.DrawnFrameCount == 2);
+        AnimationClip empty = new AnimationClip();
+        empty.Frames = new AnimationFrame[] { blank };
+        Check("a clip that draws nothing at all reports its own length",
+              empty.DrawnFrameCount == 1);
+
+        held.Name = "Idle";
+        grid.Name = "Wave";
+        CharacterPack pack = new CharacterPack();
+        pack.RegisterNamed(grid);
+        pack.RegisterNamed(held);
+        Check("named animations are listed", pack.AnimationNames.Count == 2);
+        Check("in alphabetical order, not the order they loaded",
+              pack.AnimationNames[0] == "Idle" && pack.AnimationNames[1] == "Wave");
+        Check("and can be asked for by name", pack.GetByName("Wave") == grid);
+        Check("case does not matter, so a hand-edited setting still finds one",
+              pack.GetByName("wave") == grid);
+        Check("a name the pack does not have is null", pack.GetByName("Nope") == null);
+
+        AnimationClip clash = new AnimationClip();
+        clash.Name = "Wave";
+        clash.Frames = new AnimationFrame[] { w0 };
+        pack.RegisterNamed(clash);
+        Check("a duplicate name does not appear twice", pack.AnimationNames.Count == 2);
+        pack.RegisterNamed(empty);
+        Check("a clip with no name is not offered", pack.AnimationNames.Count == 2);
+
         Console.WriteLine();
         fails += TopicTests.Run();
 

@@ -131,7 +131,22 @@ namespace ClippyAssistant
         private UnityEngine.UI.InputField _volumeInput;
         private UnityEngine.UI.InputField _customTextInput;
         private Besiege.UI.Bridge.Option _characterOption;
+        private Besiege.UI.Bridge.Option _animationOption;
+        private UnityEngine.UI.Slider _frameSlider;
+        private UnityEngine.UI.InputField _frameInput;
         private bool _refreshing;
+
+        /// <summary>First entry of the animation selector: let the mood decide.</summary>
+        private const string AutoAnimation = "Auto";
+
+        /// <summary>"Auto" followed by the current pack's animation names.</summary>
+        private readonly List<string> _animationChoices = new List<string>();
+
+        // What the rows currently on screen were built for. The frame row only
+        // exists while an animation is pinned, and its slider only reaches as far as
+        // that animation has frames, so both have to be watched for.
+        private bool _rowsHaveFrame;
+        private int _rowsFrameCount;
 
         private readonly AssistantSettings _settings;
         private List<string> _installedCharacters = new List<string>();
@@ -480,20 +495,7 @@ namespace ClippyAssistant
             }
             _window = null;
             _content = null;
-            _characterOption = null;
-            _menusToggle = null;
-            _builderToggle = null;
-            _simulationToggle = null;
-            _autoTipsToggle = null;
-            _intervalSlider = null;
-            _sizeSlider = null;
-            _bubbleSizeSlider = null;
-            _volumeSlider = null;
-            _intervalInput = null;
-            _sizeInput = null;
-            _bubbleSizeInput = null;
-            _volumeInput = null;
-            _customTextInput = null;
+            ForgetRowControls();
             PanelVisible = false;
         }
 
@@ -1201,9 +1203,86 @@ namespace ClippyAssistant
             _content.offsetMin = new Vector2(WindowPadding, WindowPadding);
             _content.offsetMax = new Vector2(-WindowPadding, -TopBarHeight);
 
+            BuildRows();
+            AuditGraphics("options window");
+        }
+
+        /// <summary>
+        /// Tears the rows out and lays them out again. Rows are positioned by hand
+        /// rather than by a layout group, so a row that comes and going -- the frame
+        /// picker -- would otherwise leave a hole and a window sized for it.
+        ///
+        /// Destroying is deferred by Unity to the end of the frame, so this is safe
+        /// to call from a control's own event handler: the control lives out the
+        /// callback that is running, and the new rows are built beside it.
+        /// </summary>
+        private void RebuildRows()
+        {
+            if (_content == null)
+            {
+                return;
+            }
+            for (int i = _content.childCount - 1; i >= 0; i--)
+            {
+                UnityEngine.Object.Destroy(_content.GetChild(i).gameObject);
+            }
+            ForgetRowControls();
+            BuildRows();
+        }
+
+        /// <summary>
+        /// Lays out the window's rows and sizes the window to them.
+        ///
+        /// <see cref="_rowsHaveFrame"/> and <see cref="_rowsFrameCount"/> record what
+        /// this pass was built for, so a later refresh can tell whether the layout
+        /// still matches the settings or has to be done again.
+        /// </summary>
+        private void BuildRows()
+        {
+            AnimationClip pinned = PinnedClip();
+            _rowsHaveFrame = pinned != null;
+            _rowsFrameCount = pinned != null ? pinned.DrawnFrameCount : 0;
+
             float y = 0f;
 
-            _characterOption = AddSelectorRow(ref y, "Character");
+            _characterOption = AddSelectorRow(ref y, "Character", delegate(int index)
+            {
+                if (CharacterChosen != null &&
+                    index >= 0 && index < _installedCharacters.Count)
+                {
+                    CharacterChosen(_installedCharacters[index]);
+                }
+            });
+
+            // "Auto" plus every animation the pack has. Picking one holds it on
+            // repeat instead of letting the mood choose.
+            _animationOption = AddSelectorRow(ref y, "Animation", delegate(int index)
+            {
+                _settings.Animation = index > 0 && index < _animationChoices.Count
+                    ? _animationChoices[index]
+                    : "";
+                // A newly picked animation should be seen moving before it is
+                // frozen, so the frame always starts back at "play".
+                _settings.AnimationFrame = 0;
+                CommitSettings();
+            });
+
+            if (_rowsHaveFrame)
+            {
+                _frameSlider = AddSliderRow(ref y, "Frame (0 plays)",
+                    0f, _rowsFrameCount, 0f, _rowsFrameCount,
+                    1f, "0", 1f, _settings.AnimationFrame,
+                    out _frameInput, delegate(float v)
+                    {
+                        _settings.AnimationFrame = Mathf.RoundToInt(v);
+                        CommitSettings();
+                    });
+                if (_frameSlider != null)
+                {
+                    _frameSlider.wholeNumbers = true;
+                }
+            }
+
             AddSeparator(ref y);
 
             _menusToggle = AddToggleRow(ref y, "Show in menus", delegate(bool on)
@@ -1308,7 +1387,39 @@ namespace ClippyAssistant
             }
 
             UIBuilder.SetSize(_window, WindowWidth, -y + TopBarHeight + WindowPadding);
-            AuditGraphics("options window");
+        }
+
+        /// <summary>The animation the player pinned, if this pack has one by that name.</summary>
+        private AnimationClip PinnedClip()
+        {
+            if (_pack == null || !_settings.HasPinnedAnimation)
+            {
+                return null;
+            }
+            AnimationClip clip = _pack.GetByName(_settings.Animation.Trim());
+            return clip != null && clip.FrameCount > 0 ? clip : null;
+        }
+
+        /// <summary>Drops references to row controls that are about to be destroyed.</summary>
+        private void ForgetRowControls()
+        {
+            _characterOption = null;
+            _animationOption = null;
+            _menusToggle = null;
+            _builderToggle = null;
+            _simulationToggle = null;
+            _autoTipsToggle = null;
+            _customTextInput = null;
+            _intervalSlider = null;
+            _sizeSlider = null;
+            _bubbleSizeSlider = null;
+            _volumeSlider = null;
+            _frameSlider = null;
+            _intervalInput = null;
+            _sizeInput = null;
+            _bubbleSizeInput = null;
+            _volumeInput = null;
+            _frameInput = null;
         }
 
         /// <summary>
@@ -1671,7 +1782,8 @@ namespace ClippyAssistant
         /// Label plus UIFactory's Option control -- the &lt; value &gt; cycler Besiege
         /// uses in the block mapper for a choice between named alternatives.
         /// </summary>
-        private Besiege.UI.Bridge.Option AddSelectorRow(ref float y, string caption)
+        private Besiege.UI.Bridge.Option AddSelectorRow(ref float y, string caption,
+                                                        Action<int> onChanged)
         {
             RectTransform row = NewRow(ref y, RowHeight);
             AddRowLabel(row, caption);
@@ -1696,61 +1808,102 @@ namespace ClippyAssistant
                 rect.offsetMax = new Vector2(-RowHeight, 0f);
             }
 
-            // The control reports the chosen index, not the string, so the name is
-            // looked up rather than trusted from the event.
+            // The control reports the chosen index, not the string, so the caller
+            // looks the name up rather than trusting it from the event.
             Besiege.UI.Bridge.Option option = go.GetComponent<Besiege.UI.Bridge.Option>();
-            if (option != null)
+            Action<int> captured = onChanged;
+            if (option != null && captured != null)
             {
                 option.onValueChanged.AddListener(delegate(int index)
                 {
-                    if (_refreshing || CharacterChosen == null)
+                    if (!_refreshing)
                     {
-                        return;
-                    }
-                    if (index >= 0 && index < _installedCharacters.Count)
-                    {
-                        CharacterChosen(_installedCharacters[index]);
+                        captured(index);
                     }
                 });
             }
             return option;
         }
 
-        /// <summary>Feeds the installed character folders into the selector.</summary>
-        private void PopulateCharacterOption()
+        /// <summary>
+        /// Points a selector at a list of choices and one of them.
+        ///
+        /// <c>options</c> is a plain field on the control: assigning it changes what
+        /// the arrows step through and nothing else. Only setting <c>Index</c>
+        /// rewrites the label -- so after a new list the index has to be re-asserted
+        /// even when it has not moved, or the control goes on showing whatever the
+        /// prefab was authored with, which is the placeholder "Option A".
+        ///
+        /// Beyond that, nothing is written unless it differs. This runs on every
+        /// refresh, including the one the player's own click causes, and reassigning
+        /// the list and index mid-click makes the control fight the input.
+        /// </summary>
+        private void SetSelector(Besiege.UI.Bridge.Option option, List<string> choices,
+                                 int index, string what)
         {
-            if (_characterOption == null)
+            if (option == null || choices == null)
             {
                 return;
+            }
+            if (index < 0 || index >= choices.Count)
+            {
+                index = 0;
             }
 
             _refreshing = true;
             try
             {
-                // Only write when something actually differs. This runs on every
-                // refresh, including the one triggered by the player clicking the
-                // arrows, and reassigning the control's own list and index while it
-                // is mid-click makes it fight the input.
-                if (!SameStrings(_characterOption.options, _installedCharacters))
+                bool listChanged = !SameStrings(option.options, choices);
+                if (listChanged)
                 {
-                    _characterOption.options = new List<string>(_installedCharacters);
+                    option.options = new List<string>(choices);
                 }
-
-                int index = _installedCharacters.IndexOf(_settings.Character);
-                if (index < 0)
+                if (listChanged || option.Index != index)
                 {
-                    index = 0;
-                }
-                if (_characterOption.Index != index)
-                {
-                    _characterOption.Index = index;
+                    option.Index = index;
                 }
             }
             catch (Exception e)
             {
-                Log.Warn("Could not fill the character selector: " + e.Message);
+                Log.Warn("Could not fill the " + what + " selector: " + e.Message);
             }
             _refreshing = false;
+        }
+
+        /// <summary>Feeds the installed character folders into the selector.</summary>
+        private void PopulateCharacterOption()
+        {
+            SetSelector(_characterOption, _installedCharacters,
+                        _installedCharacters.IndexOf(_settings.Character), "character");
+        }
+
+        /// <summary>
+        /// Feeds the pack's own animation names into the selector, behind "Auto".
+        ///
+        /// Index 0 is always automatic, so the chosen index is the name's position
+        /// in the list -- and a name from a pack that is no longer loaded simply
+        /// lands back on Auto rather than on somebody else's animation.
+        /// </summary>
+        private void PopulateAnimationOption()
+        {
+            if (_animationOption == null)
+            {
+                return;
+            }
+
+            _animationChoices.Clear();
+            _animationChoices.Add(AutoAnimation);
+            if (_pack != null)
+            {
+                _animationChoices.AddRange(_pack.AnimationNames);
+            }
+
+            // Resolved through the pack rather than matched as text, so a name
+            // hand-typed into settings.txt in the wrong case still finds itself.
+            AnimationClip pinned = PinnedClip();
+            SetSelector(_animationOption, _animationChoices,
+                        pinned != null ? _animationChoices.IndexOf(pinned.Name) : 0,
+                        "animation");
         }
 
         private static bool SameStrings(List<string> a, List<string> b)
@@ -1780,6 +1933,16 @@ namespace ClippyAssistant
                 return;
             }
 
+            // The frame row comes and goes with the animation choice, and its slider
+            // is sized to that animation. Both are settled before anything is
+            // written into a control, so nothing is written into one about to go.
+            AnimationClip pinned = PinnedClip();
+            if (_rowsHaveFrame != (pinned != null) ||
+                (pinned != null && _rowsFrameCount != pinned.DrawnFrameCount))
+            {
+                RebuildRows();
+            }
+
             // Guard: assigning to a Toggle or Slider fires its change event, which
             // would call straight back into here and fight the user's input.
             _refreshing = true;
@@ -1799,15 +1962,18 @@ namespace ClippyAssistant
             SetInput(_sizeInput, _settings.Scale, "0.00", 1f);
             SetInput(_bubbleSizeInput, _settings.BubbleScale, "0.00", 1f);
             SetInput(_volumeInput, _settings.SoundVolume, "0", 100f);
+            SetInput(_frameInput, _settings.AnimationFrame, "0", 1f);
 
             SetSlider(_intervalSlider, _settings.TipInterval);
             SetSlider(_sizeSlider, _settings.Scale);
             SetSlider(_bubbleSizeSlider, _settings.BubbleScale);
             SetSlider(_volumeSlider, _settings.SoundVolume);
+            SetSlider(_frameSlider, _settings.AnimationFrame);
 
             _refreshing = false;
 
             PopulateCharacterOption();
+            PopulateAnimationOption();
         }
 
         /// <summary>

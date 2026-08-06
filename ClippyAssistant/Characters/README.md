@@ -96,6 +96,11 @@ height is `ceil(frames / cols) * cell_height`. Transparent PNG.
 
 Any state you leave out falls back to `idle`, so a one-animation pack is valid.
 
+The state name is also the animation's name in the options panel's **Animation**
+selector, where any of them can be picked and held on repeat — or frozen on one
+frame — instead of letting the mood decide. Handy while drawing: pick the
+animation you are working on, step the frame slider through it, and reload.
+
 ## Making your own
 
 Two routes:
@@ -209,6 +214,11 @@ by the classic Microsoft Agent names:
 A name ending in `*` matches by prefix and contributes **every** match, so an
 agent's several `Idle…` animations all get used and one is picked at random each
 time the assistant settles — which is what makes the classic agents feel alive.
+
+The mapping is a *selection*: an agent with eighty animations might have twenty
+of them spoken for. All of them, mapped or not, are offered by name in the
+options panel's **Animation** selector, which is the quickest way to find out
+what an agent can actually do.
 
 To override, add `mapping.txt` next to `agent.js`:
 

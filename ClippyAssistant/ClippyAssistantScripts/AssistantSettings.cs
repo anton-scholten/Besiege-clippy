@@ -80,6 +80,26 @@ namespace ClippyAssistant
         /// </summary>
         public float BubbleScale = 1f;
 
+        /// <summary>
+        /// An animation the player has picked out of the character's own set, held
+        /// instead of whatever the assistant's mood would otherwise play. Empty
+        /// means automatic, which is the normal behaviour.
+        /// </summary>
+        public string Animation = "";
+
+        /// <summary>
+        /// Which frame of <see cref="Animation"/> to stand still on, counting from
+        /// one. Zero means play it on repeat rather than freeze it, so the setting
+        /// has a "just show me the animation" position as well as a frame.
+        /// </summary>
+        public int AnimationFrame;
+
+        /// <summary>True when the player has picked an animation rather than "auto".</summary>
+        public bool HasPinnedAnimation
+        {
+            get { return Animation != null && Animation.Trim().Length > 0; }
+        }
+
         /// <summary>Character anchor as a fraction of the screen, so it survives resolution changes.</summary>
         public float AnchorX = 0.9f;
         public float AnchorY = 0.78f;
@@ -120,6 +140,8 @@ namespace ClippyAssistant
                     // size both, so a settings file written before the split still
                     // looks the way its owner left it.
                     s.BubbleScale = cfg.GetFloat("bubble_scale", s.Scale);
+                    s.Animation = cfg.GetString("animation", s.Animation);
+                    s.AnimationFrame = cfg.GetInt("animation_frame", s.AnimationFrame);
                     s.AnchorX = cfg.GetFloat("anchor_x", s.AnchorX);
                     s.AnchorY = cfg.GetFloat("anchor_y", s.AnchorY);
                 }
@@ -169,6 +191,11 @@ namespace ClippyAssistant
                 sb.AppendLine("tip_interval = " + Num(TipInterval));
                 sb.AppendLine("scale = " + Num(Scale));
                 sb.AppendLine("bubble_scale = " + Num(BubbleScale));
+                sb.AppendLine("# Leave empty for the assistant's own choice of animation.");
+                sb.AppendLine("# Otherwise the name of one of its animations, held on repeat --");
+                sb.AppendLine("# and animation_frame stands it still on that frame, counting from 1.");
+                sb.AppendLine("animation = " + (Animation == null ? "" : Animation));
+                sb.AppendLine("animation_frame = " + AnimationFrame);
                 sb.AppendLine("anchor_x = " + Num(AnchorX));
                 sb.AppendLine("anchor_y = " + Num(AnchorY));
 
@@ -193,6 +220,14 @@ namespace ClippyAssistant
             if (CustomText == null)
             {
                 CustomText = "";
+            }
+            if (Animation == null)
+            {
+                Animation = "";
+            }
+            if (AnimationFrame < 0)
+            {
+                AnimationFrame = 0;
             }
             TipInterval = Mathf.Clamp(TipInterval, MinTipInterval, MaxTipInterval);
             Scale = Mathf.Clamp(Scale, MinScale, MaxScale);
