@@ -607,6 +607,15 @@ moving a pivot moves the rect) to keep the animation without the sideways travel
 `ButtonHoverScale` and `ButtonPressedScale` are **not** public, so the size of
 the effect is not yours to tune — only where it grows from.
 
+**Arrows and a list in one row**: spawn `Options`, then spawn `Text Dropdown` as
+its child stretched to the slot between the two arrows (`offsetMin.x` and
+`-offsetMax.x` of one row height). The arrows are then the real thing — right
+sprite, size and hover — and every row built this way lines up with every other
+without measuring anything. Two details: hide `Option.label` by **disabling** it
+rather than destroying it, because `Option.Index`'s setter writes to that `Text`
+without a null check; and make the dropdown's own background transparent instead
+of disabling the `Image`, since it is what catches the click that opens the list.
+
 **Give the popup list an opaque background.** Besiege's panels are translucent by
 design — they expect the 3D world behind them. A dropdown opening over a window
 stacks one translucent panel on another, and what shows through is not scenery

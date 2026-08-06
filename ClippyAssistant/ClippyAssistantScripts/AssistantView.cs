@@ -130,7 +130,10 @@ namespace ClippyAssistant
         private UnityEngine.UI.InputField _bubbleSizeInput;
         private UnityEngine.UI.InputField _volumeInput;
         private UnityEngine.UI.InputField _customTextInput;
+        // Each picker row carries both: arrows to step, a list to jump. They are
+        // driven together and always say the same thing.
         private Besiege.UI.Bridge.Option _characterOption;
+        private UnityEngine.UI.Dropdown _characterDropdown;
         private Besiege.UI.Bridge.Option _animationOption;
         private UnityEngine.UI.Dropdown _animationDropdown;
         private UnityEngine.UI.Slider _frameSlider;
@@ -271,15 +274,19 @@ namespace ClippyAssistant
                 // A dropdown's list template is inactive art we did not build and do
                 // not own: it is authored to be cloned per row, and second-guessing
                 // it would mean disabling parts of somebody else's control.
-                Transform template = _animationDropdown != null
+                Transform animationList = _animationDropdown != null
                     ? _animationDropdown.template
+                    : null;
+                Transform characterList = _characterDropdown != null
+                    ? _characterDropdown.template
                     : null;
 
                 Graphic[] graphics = _host.GetComponentsInChildren<Graphic>(true);
                 for (int i = 0; i < graphics.Length; i++)
                 {
-                    if (template != null && graphics[i] != null &&
-                        graphics[i].transform.IsChildOf(template))
+                    if (graphics[i] != null &&
+                        ((animationList != null && graphics[i].transform.IsChildOf(animationList)) ||
+                         (characterList != null && graphics[i].transform.IsChildOf(characterList))))
                     {
                         continue;
                     }
@@ -1273,22 +1280,22 @@ namespace ClippyAssistant
 
             float y = 0f;
 
-            _characterOption = AddSelectorRow(ref y, "Character", delegate(int index)
+            AddPickerRow(ref y, "Character", delegate(int index)
             {
                 if (CharacterChosen != null &&
                     index >= 0 && index < _installedCharacters.Count)
                 {
                     CharacterChosen(_installedCharacters[index]);
                 }
-            });
+            }, out _characterOption, out _characterDropdown);
 
             // "Auto" plus every animation the pack has. Picking one holds it on
             // repeat instead of letting the mood choose.
             //
-            // A dropdown rather than the arrow selector used for the character: an
-            // agent brings dozens of animations, and stepping to the eightieth one
-            // arrow by arrow is not a way of finding anything. The list scrolls and
-            // one click picks. If UIFactory cannot supply it, the arrows still work.
+            // Arrows to step through them one at a time, and a list to jump: an agent
+            // brings dozens of animations, and reaching the eightieth arrow by arrow
+            // is not a way of finding anything -- but stepping is exactly what you
+            // want once you are near the one you are after.
             Action<int> chooseAnimation = delegate(int index)
             {
                 _settings.Animation = index > 0 && index < _animationChoices.Count
@@ -1299,13 +1306,8 @@ namespace ClippyAssistant
                 _settings.AnimationFrame = 0;
                 CommitSettings();
             };
-            RectTransform animationRow = NewRow(ref y, RowHeight);
-            AddRowLabel(animationRow, "Animation");
-            _animationDropdown = AddDropdown(animationRow, "Animation", chooseAnimation);
-            if (_animationDropdown == null)
-            {
-                _animationOption = AddSelector(animationRow, "Animation", chooseAnimation);
-            }
+            AddPickerRow(ref y, "Animation", chooseAnimation,
+                         out _animationOption, out _animationDropdown);
 
             if (_rowsHaveFrame)
             {
@@ -1445,6 +1447,7 @@ namespace ClippyAssistant
         private void ForgetRowControls()
         {
             _characterOption = null;
+            _characterDropdown = null;
             _animationOption = null;
             _animationDropdown = null;
             _menusToggle = null;
@@ -1834,10 +1837,10 @@ namespace ClippyAssistant
         /// if the prefab is missing or is not a Dropdown, and the caller falls back
         /// to the arrow selector rather than leaving the row empty.
         /// </summary>
-        private UnityEngine.UI.Dropdown AddDropdown(RectTransform row, string caption,
+        private UnityEngine.UI.Dropdown AddDropdown(Transform parent, string caption,
                                                     Action<int> onChanged)
         {
-            GameObject go = UIF.Spawn(UIF.DropdownPrefab, row);
+            GameObject go = UIF.Spawn(UIF.DropdownPrefab, parent);
             if (go == null)
             {
                 return null;
@@ -1851,7 +1854,6 @@ namespace ClippyAssistant
             }
 
             go.name = caption;
-            UIF.Span(UIF.Rect(go), LabelFraction + 0.02f, 1f);
 
             // Two labels to style, not one: the caption showing the current choice,
             // and the item template, which is cloned for every row in the list.
@@ -1882,6 +1884,76 @@ namespace ClippyAssistant
                 });
             }
             return dropdown;
+        }
+
+        /// <summary>
+        /// A row offering both ways of choosing: arrows to step one at a time, and a
+        /// list to jump straight to something.
+        ///
+        /// The two are one control as far as the player is concerned, and they are
+        /// built from the real `Options` prefab plus a dropdown sitting in the slot
+        /// its own label occupies. Doing it that way rather than drawing arrows by
+        /// hand means the arrows are the genuine article -- right sprite, right size,
+        /// right hover -- and every row built this way lines up with every other one
+        /// without a single measurement.
+        ///
+        /// Both controls report the same index and are kept saying the same thing by
+        /// the populate pass, so it does not matter which one the player uses.
+        /// </summary>
+        private void AddPickerRow(ref float y, string caption, Action<int> onChanged,
+                                  out Besiege.UI.Bridge.Option arrows,
+                                  out UnityEngine.UI.Dropdown list)
+        {
+            RectTransform row = NewRow(ref y, RowHeight);
+            AddRowLabel(row, caption);
+
+            arrows = AddSelector(row, caption, onChanged);
+            if (arrows == null)
+            {
+                // No selector prefab: the list on its own is still a working row.
+                list = AddDropdown(row, caption, onChanged);
+                if (list != null)
+                {
+                    UIF.Span(UIF.Rect(list.gameObject), LabelFraction + 0.02f, 1f);
+                }
+                return;
+            }
+
+            list = AddDropdown(arrows.transform, caption, onChanged);
+            if (list == null)
+            {
+                return;
+            }
+
+            // Exactly the slot between the two arrows -- the same rect the selector
+            // gives its own label.
+            RectTransform rect = UIF.Rect(list.gameObject);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(RowHeight, 0f);
+            rect.offsetMax = new Vector2(-RowHeight, 0f);
+
+            // Both controls want to print the value in that slot, and only one can.
+            // The list's caption is the one that stays: it is the one that has to
+            // share the slot with the list's own chevron. The selector's label is
+            // hidden rather than removed -- its Index setter writes to it without
+            // checking, so taking it away would throw on the next arrow click.
+            if (arrows.label != null)
+            {
+                arrows.label.enabled = false;
+            }
+
+            // ...and only one can draw a background there, or the slot is painted
+            // twice. The selector's is the one that stays, because it is the one the
+            // character row has always had. Transparent rather than disabled: the
+            // list still needs something to catch the click that opens it.
+            Image background = list.GetComponent<Image>();
+            if (background == null)
+            {
+                background = list.gameObject.AddComponent<Image>();
+            }
+            background.color = new Color(0f, 0f, 0f, 0f);
+            background.raycastTarget = true;
         }
 
         /// <summary>
@@ -1995,14 +2067,6 @@ namespace ClippyAssistant
             {
                 Log.Warn("Could not back the animation list: " + e.Message);
             }
-        }
-
-        private Besiege.UI.Bridge.Option AddSelectorRow(ref float y, string caption,
-                                                        Action<int> onChanged)
-        {
-            RectTransform row = NewRow(ref y, RowHeight);
-            AddRowLabel(row, caption);
-            return AddSelector(row, caption, onChanged);
         }
 
         private Besiege.UI.Bridge.Option AddSelector(RectTransform row, string caption,
@@ -2149,11 +2213,12 @@ namespace ClippyAssistant
             return true;
         }
 
-        /// <summary>Feeds the installed character folders into the selector.</summary>
+        /// <summary>Feeds the installed character folders into the row's two controls.</summary>
         private void PopulateCharacterOption()
         {
-            SetSelector(_characterOption, _installedCharacters,
-                        _installedCharacters.IndexOf(_settings.Character), "character");
+            int index = _installedCharacters.IndexOf(_settings.Character);
+            SetSelector(_characterOption, _installedCharacters, index, "character");
+            SetDropdown(_characterDropdown, _installedCharacters, index, "character");
         }
 
         /// <summary>
