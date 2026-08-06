@@ -40,6 +40,14 @@ namespace ClippyAssistant
         private const float KeyCapLineFraction = 0.78f;
         /// <summary>Below this the lettering stops being readable, box or no box.</summary>
         private const int MinKeyFontSize = 9;
+        /// <summary>
+        /// The green Besiege titles a block's tooltip in, read off a screenshot of
+        /// one. Not UI Factory's C_TEXT_TOOLTIP, which is a duller teal meant for
+        /// tooltip body text: sampling the same screenshot's panel background gave
+        /// exactly C_BG_TOOLTIP, so the picture is faithful and the title really is
+        /// this much brighter.
+        /// </summary>
+        private const string TermColour = "19F5C8";
         private const int TipFontSize = 21;
         private const int ButtonFontSize = 18;
 
@@ -609,8 +617,7 @@ namespace ClippyAssistant
 
             // Bindings are resolved here, at display time, rather than when the tip
             // was read: the player can rebind a key while the assistant is on screen.
-            KeyText built = KeyMarkup.Build(text, Keybinds.Describe,
-                                            SizeTag(_keyFontSize), "</size>");
+            KeyText built = KeyMarkup.Build(text, Keybinds.Describe, TipStyling());
             _bubbleText.text = built.Text;
 
             // preferredWidth is what the text would take unwrapped, so a tip short
@@ -807,6 +814,21 @@ namespace ClippyAssistant
                 _capitalTop = bottom - fullBand * scale;
                 _capitalBottom = bottom;
             }
+        }
+
+        /// <summary>
+        /// How the two non-prose parts of a tip are dressed: keys in the smaller
+        /// size worked out from the font, names in the green Besiege puts a block's
+        /// name in at the top of its tooltip.
+        /// </summary>
+        private TipStyle TipStyling()
+        {
+            TipStyle style = new TipStyle();
+            style.KeyOpen = SizeTag(_keyFontSize);
+            style.KeyClose = "</size>";
+            style.TermOpen = "<color=#" + TermColour + ">";
+            style.TermClose = "</color>";
+            return style;
         }
 
         private static string SizeTag(int size)

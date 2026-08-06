@@ -37,11 +37,26 @@ namespace ClippyAssistant
     public delegate string KeyLookup(string name, bool allOptions);
 
     /// <summary>
-    /// Turns "[key:Building/Flip]" in a tip into the key that is actually bound, and
-    /// records where it landed so the view can draw a key cap around it.
+    /// Rich text the view wants wrapped around the two things in a tip that are not
+    /// prose: the keys, and the names of blocks and features. Null leaves them bare,
+    /// which is what the tests and any non-visual caller want.
+    /// </summary>
+    public class TipStyle
+    {
+        public string KeyOpen;
+        public string KeyClose;
+        public string TermOpen;
+        public string TermClose;
+    }
+
+    /// <summary>
+    /// Prepares a tip for display: turns "[key:Building/Flip]" into the key that is
+    /// actually bound, records where it landed so the view can draw a key cap around
+    /// it, and marks the names of blocks and features so they can be coloured.
     ///
     ///     [key:Building/Flip]     the first binding          -> F
     ///     [keys:Blocks/Steering]  every alternative          -> Left / Right
+    ///     FLAME THROWERS          a name, by being in capitals
     ///
     /// Positions come out as plain indices into the text it returns, markup and all,
     /// which is how the text generator indexes the layout the view has to line the
@@ -73,20 +88,17 @@ namespace ClippyAssistant
 
         public static KeyText Build(string raw, KeyLookup lookup)
         {
-            return Build(raw, lookup, null, null);
+            return Build(raw, lookup, null);
         }
 
         /// <summary>
-        /// As above, but wrapping each key's letters in <paramref name="capOpen"/> and
-        /// <paramref name="capClose"/> -- rich text tags the caller wants applied to
-        /// keys and nothing else, such as a smaller font size.
+        /// As above, but wrapping keys and names in the tags <paramref name="style"/>
+        /// asks for -- a smaller font for keys, the game's own colour for names.
         ///
-        /// They are written into the text without being counted, exactly like the
-        /// tags a tip brings with it, so the cap positions still refer to the letters
-        /// themselves.
+        /// The tags go into the text like any other markup, and cap positions are
+        /// recorded around them, so the boxes still land on their letters.
         /// </summary>
-        public static KeyText Build(string raw, KeyLookup lookup,
-                                    string capOpen, string capClose)
+        public static KeyText Build(string raw, KeyLookup lookup, TipStyle style)
         {
             KeyText result = new KeyText();
             if (raw == null)
@@ -104,6 +116,17 @@ namespace ClippyAssistant
                 string name = ReadToken(raw, i, out many, out close);
                 if (name == null)
                 {
+                    // A run of capitals is a block or a feature by name. Tips write
+                    // them that way already, and it is how the game writes them too.
+                    int term = TermLength(raw, i);
+                    if (term > 0)
+                    {
+                        Wrap(text, raw.Substring(i, term),
+                             style != null ? style.TermOpen : null,
+                             style != null ? style.TermClose : null);
+                        i += term;
+                        continue;
+                    }
                     text.Append(raw[i]);
                     i++;
                     continue;
@@ -118,7 +141,9 @@ namespace ClippyAssistant
                     keys = EntryOf(name);
                 }
                 Pad(text);
-                Emit(text, keys, result.Caps, capOpen, capClose);
+                Emit(text, keys, result.Caps,
+                     style != null ? style.KeyOpen : null,
+                     style != null ? style.KeyClose : null);
                 i = close + 1;
                 // And room on the other side, unless the tip ends or breaks here.
                 if (i < raw.Length && raw[i] != '\n')
@@ -184,6 +209,77 @@ namespace ClippyAssistant
             }
             return string.Compare(raw, at, what, 0, what.Length,
                                   StringComparison.OrdinalIgnoreCase) == 0;
+        }
+
+        /// <summary>
+        /// How many characters of a block or feature name start at
+        /// <paramref name="at"/>, or 0 if none does.
+        ///
+        /// The rule is capitals: "FLAME THROWERS", "ADVANCED BUILDING". Tips have
+        /// always written names that way and so does Besiege, which puts the block's
+        /// name in capitals at the top of its tooltip -- so nothing needs a new
+        /// syntax, and a name is marked by being written the way it is anyway.
+        ///
+        /// A word counts only if it has two or more letters, all capital. That is
+        /// what keeps "A DECOUPLER splits your machine" from painting the "A", and
+        /// an "I" in ordinary prose from becoming a feature.
+        /// </summary>
+        private static int TermLength(string raw, int at)
+        {
+            int end = at;
+            while (true)
+            {
+                int word = WordLength(raw, end);
+                if (word == 0)
+                {
+                    break;
+                }
+                end += word;
+
+                // Join to the next word only across a single space, so a name that
+                // ends a sentence does not swallow what follows it.
+                if (end + 1 < raw.Length && raw[end] == ' ' && WordLength(raw, end + 1) > 0)
+                {
+                    end++;
+                    continue;
+                }
+                break;
+            }
+            return end - at;
+        }
+
+        /// <summary>Length of an all-capitals word of two letters or more, else 0.</summary>
+        private static int WordLength(string raw, int at)
+        {
+            int end = at;
+            int letters = 0;
+            while (end < raw.Length && char.IsLetterOrDigit(raw[end]))
+            {
+                if (char.IsLetter(raw[end]))
+                {
+                    if (!char.IsUpper(raw[end]))
+                    {
+                        return 0;              // a lower-case letter: ordinary prose
+                    }
+                    letters++;
+                }
+                end++;
+            }
+            return letters >= 2 ? end - at : 0;
+        }
+
+        /// <summary>Writes text with optional tags either side of it.</summary>
+        private static void Wrap(StringBuilder text, string what, string open, string close)
+        {
+            if (open != null)
+            {
+                text.Append(open);
+            }
+            text.Append(what);
+            if (close != null)
+            {
+                text.Append(close);
+            }
         }
 
         /// <summary>"Building/Flip" -> "Flip", for when a name cannot be resolved.</summary>

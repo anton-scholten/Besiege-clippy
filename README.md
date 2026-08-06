@@ -105,6 +105,10 @@ Every pool is a shuffle bag: you'll see all of it before anything repeats. The
 content is written against Besiege's actual block names, pulled from the game's
 English localisation file, so the advice is accurate rather than generic.
 
+Blocks and features are named in the same green Besiege titles a block's tooltip
+with, so a tip reads like part of the game rather than like a wiki page. Tips
+mark them by writing them in capitals, which is what they did anyway.
+
 **Keys are read from your controls, not hardcoded.** A tip writes
 `[key:Building/Flip]`, and the assistant asks Besiege what is bound to it at the
 moment it speaks — rebind flip to `G` and the tip says `G`. Each key is drawn in

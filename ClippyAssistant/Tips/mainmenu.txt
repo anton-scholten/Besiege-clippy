@@ -21,6 +21,6 @@ Mods live in Besiege_Data/Mods. Anything you subscribe to on the Workshop lands 
 [key:General/Console] opens the in-game console. Type "show_logs true" in it to see what mods are up to.
 [key:General/Screenshot] takes a screenshot. Your siege engine's finest hour deserves documentation.
 think | Besiege has a level editor. If the campaign runs out, you can build your own castles to knock down.
-Options has a "Advanced Building" setting. Turning it on unlocks free placement, scaling and mirroring.
+Options has an ADVANCED BUILDING setting. Turning it on unlocks free placement, scaling and mirroring.
 talk | The game autosaves your machine per level. Loading a level brings back what you left there.
 celebrate | Every problem in this game is solvable with more wheels. This is rarely true, but it is fun.

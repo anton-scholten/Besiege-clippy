@@ -12,7 +12,7 @@ Hold [key:Building/Rotate] over a block to rotate it, [key:Building/Flip] to fli
 [key:Building/PickBlock] picks the block under the cursor, so you can keep building with the same part.
 [key:Building/CopyInformation] copies a block's settings, [key:Building/PasteInformation] pastes them onto another. Great for matching wheel speeds.
 [key:Building/FindBlock] finds a block in the palette by name when you cannot remember which tab it lives in.
-think | Braces are drawn between two points by clicking and dragging. They are the cheapest way to stop a machine folding in half.
+think | BRACES are drawn between two points by clicking and dragging. They are the cheapest way to stop a machine folding in half.
 alert | If your machine wobbles apart, add braces before adding more blocks. Stiffness beats mass.
 The PIN BLOCK freezes blocks in place. Handy for anchoring a build while you work on the other end.
 Every block has a settings panel. Click it in the builder to change keys, speed, strength and direction.
@@ -30,11 +30,11 @@ BALLASTS add weight where you need it. A nose-heavy plane flies better than a ta
 [key:General/ResetCamera] resets the camera when you have orbited yourself into the ground.
 Hold [key:General/SnapCamera] to snap the camera to fixed angles while orbiting.
 [key:General/ExtendedInfo] shows extended block info while you build.
-think | Advanced Building (in Options) unlocks free placement, scaling, mirroring and multi-select. It changes everything.
-With Advanced Building on: 1 translate, 2 rotate, 3 scale, 4 mirror, 5 modify. Hold [key:AdvancedBuilding/ToggleGrid] to toggle the grid.
-With Advanced Building on: [key:AdvancedBuilding/SelectAll] selects all, [key:AdvancedBuilding/SelectInverse] inverts the selection, [key:AdvancedBuilding/Duplicate] duplicates it.
+think | ADVANCED BUILDING (in Options) unlocks free placement, scaling, mirroring and multi-select. It changes everything.
+With ADVANCED BUILDING on: 1 TRANSLATE, 2 ROTATE, 3 SCALE, 4 MIRROR, 5 MODIFY. Hold [key:AdvancedBuilding/ToggleGrid] to toggle the grid.
+With ADVANCED BUILDING on: [key:AdvancedBuilding/SelectAll] selects all, [key:AdvancedBuilding/SelectInverse] inverts the selection, [key:AdvancedBuilding/Duplicate] duplicates it.
 alert | Block count costs you frames, not points. A machine that lags is a machine that will lose a race.
-Symmetry is your friend. Mirror the left half rather than eyeballing the right one.
+SYMMETRY is your friend. Mirror the left half rather than eyeballing the right one.
 talk | Save often. The game keeps one machine per level, and "one" includes the broken one.
 
 # Tagged tips: shown preferentially when the matching topic is live.

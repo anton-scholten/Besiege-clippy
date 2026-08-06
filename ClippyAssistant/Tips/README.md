@@ -22,6 +22,21 @@ alert+fire | Your machine is on fire.
 - A `|` in ordinary prose is left alone: the part before it is only treated as a
   prefix when it really parses as moods and topics.
 
+## Names of blocks and features
+
+**Write them in capitals and they come out in Besiege's tooltip green** — the
+same colour the game puts a block's name in at the top of its tooltip.
+
+```
+FLAME THROWERS burn for ten seconds and then they are done.
+With ADVANCED BUILDING on: 1 TRANSLATE, 2 ROTATE, 3 SCALE.
+```
+
+No syntax for this: a run of capitalised words *is* the mark, which is how the
+tips were already written and how the game writes them itself. A word has to be
+two letters or more to count, so "A DECOUPLER splits your machine" paints the
+decoupler and leaves the article alone, and an "I" in prose stays prose.
+
 ## Keys
 
 Never write a key by hand. `[key:Category/Entry]` is replaced with whatever is

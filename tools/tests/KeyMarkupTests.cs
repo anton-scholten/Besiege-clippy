@@ -79,8 +79,10 @@ static class KeyMarkupTests
 
         // The view draws keys at a smaller point size by wrapping them in a size
         // tag. That must not move the caps, or every box lands beside its key.
-        KeyText tagged = KeyMarkup.Build("Press [key:Building/Undo] now.", Stub,
-                                         "<size=15>", "</size>");
+        TipStyle keysOnly = new TipStyle();
+        keysOnly.KeyOpen = "<size=15>";
+        keysOnly.KeyClose = "</size>";
+        KeyText tagged = KeyMarkup.Build("Press [key:Building/Undo] now.", Stub, keysOnly);
         Check(tagged.Text == "Press  <size=15>CTRL</size>  +  <size=15>Z</size>  now.",
               "keys can be wrapped in tags of the caller's choosing");
         Check(tagged.Caps.Count == 2 &&
@@ -120,10 +122,63 @@ static class KeyMarkupTests
         sections.ParseFile("s.txt", "[greet]\nhello");
         Check(sections.HasPool("greet"), "a real section header still starts a pool");
 
+        Terms();
+
         Console.WriteLine();
         Console.WriteLine(_failed == 0
             ? "KEY MARKUP TESTS PASS (" + _passed + " assertions)"
             : "KEY MARKUP TESTS FAILED (" + _failed + " of " + (_passed + _failed) + ")");
         return _failed;
+    }
+
+    /// <summary>
+    /// Names of blocks and features, which tips mark by writing them in capitals.
+    /// The risk in a rule like that is prose that happens to be capitalised, so most
+    /// of these are about what must *not* be painted.
+    /// </summary>
+    static void Terms()
+    {
+        Console.WriteLine();
+        Console.WriteLine("Block and feature names");
+
+        TipStyle green = new TipStyle();
+        green.TermOpen = "<g>";
+        green.TermClose = "</g>";
+
+        Check(KeyMarkup.Build("FLAME THROWERS burn for ten seconds.", Stub, green).Text ==
+              "<g>FLAME THROWERS</g> burn for ten seconds.",
+              "a name of several words is one run");
+
+        Check(KeyMarkup.Build("The PIN BLOCK freezes blocks.", Stub, green).Text ==
+              "The <g>PIN BLOCK</g> freezes blocks.",
+              "a name mid-sentence is found");
+
+        Check(KeyMarkup.Build("With ADVANCED BUILDING on: 1 TRANSLATE, 2 ROTATE.", Stub, green).Text ==
+              "With <g>ADVANCED BUILDING</g> on: 1 <g>TRANSLATE</g>, 2 <g>ROTATE</g>.",
+              "punctuation ends a run rather than joining two");
+
+        Check(KeyMarkup.Build("A DECOUPLER splits your machine.", Stub, green).Text ==
+              "A <g>DECOUPLER</g> splits your machine.",
+              "a one-letter word is not a name, so the article stays prose");
+
+        Check(KeyMarkup.Build("It is a machine I built.", Stub, green).Text ==
+              "It is a machine I built.",
+              "ordinary prose is left alone, pronoun and all");
+
+        Check(KeyMarkup.Build("The GRABBER's jaw closes.", Stub, green).Text ==
+              "The <g>GRABBER</g>'s jaw closes.",
+              "a possessive keeps its apostrophe out of the name");
+
+        Check(KeyMarkup.Build("SPRINGS pull, CONTRACTABLE SPRINGS pull on command.", Stub, green).Text ==
+              "<g>SPRINGS</g> pull, <g>CONTRACTABLE SPRINGS</g> pull on command.",
+              "two names in one tip are separate runs");
+
+        // The keys are inserted in capitals too, and they get a box instead.
+        KeyText both = KeyMarkup.Build("Hold [key:Building/Flip] over a BRACE.", Stub, green);
+        Check(both.Text == "Hold  F  over a <g>BRACE</g>.",
+              "a key is not painted as a name");
+        Check(both.Caps.Count == 1 &&
+              both.Text.Substring(both.Caps[0].Start, both.Caps[0].Length) == "F",
+              "and still gets its cap");
     }
 }

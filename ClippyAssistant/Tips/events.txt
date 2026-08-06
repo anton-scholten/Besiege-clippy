@@ -61,7 +61,7 @@ Good start. Hold [key:Building/Rotate] to rotate a block before placing it, [key
 [block.milestone]
 @mood = alert
 That is a lot of blocks. Block count costs frames, and frames cost races.
-Still going. [key:AdvancedBuilding/Duplicate] duplicates a selection if Advanced Building is on.
+Still going. [key:AdvancedBuilding/Duplicate] duplicates a selection if ADVANCED BUILDING is on.
 think | Big machines flex. Braces are lighter than more structure.
 
 [player.join]
