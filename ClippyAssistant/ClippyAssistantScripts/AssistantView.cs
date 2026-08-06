@@ -105,9 +105,18 @@ namespace ClippyAssistant
 
         // -- construction ------------------------------------------------------------
 
+        /// <summary>
+        /// (Re)builds the character and its speech bubble for a pack.
+        ///
+        /// Deliberately leaves the options window alone. This runs every time the
+        /// player steps through the character selector, and tearing the window down
+        /// underneath the arrows they are clicking would shut the menu on them.
+        /// Nothing in the window comes from the pack, so there is nothing to
+        /// rebuild -- it just gets refreshed so the selector shows the new name.
+        /// </summary>
         public void Build(CharacterPack pack)
         {
-            Destroy();
+            DestroyCharacter();
             _pack = pack;
             if (_pack == null)
             {
@@ -139,9 +148,16 @@ namespace ClippyAssistant
                 ApplyScale();
                 SetBubbleVisible(false);
 
+                // Builds the window only if it does not exist yet (the panel may
+                // have been asked for before UIFactory was ready); otherwise this
+                // just refreshes it, so the selector follows the new character.
                 if (_panelWanted)
                 {
                     SetPanelVisible(true);
+                }
+                else if (_window != null)
+                {
+                    RefreshPanel();
                 }
             }
             catch (Exception e)
@@ -276,27 +292,50 @@ namespace ClippyAssistant
             rect.offsetMax = new Vector2(-ButtonGap * 0.5f, 0f);
         }
 
+        /// <summary>Tears down everything, including the options window.</summary>
         public void Destroy()
+        {
+            DestroyCharacter();
+            if (_window != null)
+            {
+                UnityEngine.Object.Destroy(_window.gameObject);
+            }
+            _window = null;
+            _content = null;
+            _characterOption = null;
+            _menusToggle = null;
+            _builderToggle = null;
+            _simulationToggle = null;
+            _autoTipsToggle = null;
+            _soundToggle = null;
+            _intervalSlider = null;
+            _sizeSlider = null;
+            _volumeSlider = null;
+            _intervalLabel = null;
+            _sizeLabel = null;
+            _volumeLabel = null;
+            PanelVisible = false;
+        }
+
+        /// <summary>
+        /// Tears down just the character and its bubble, leaving the options window
+        /// standing. This is what a character change needs.
+        /// </summary>
+        private void DestroyCharacter()
         {
             _buildGeneration++;
             if (_root != null)
             {
                 UnityEngine.Object.Destroy(_root.gameObject);
             }
-            if (_window != null)
-            {
-                UnityEngine.Object.Destroy(_window.gameObject);
-            }
             _root = null;
-            _window = null;
-            _content = null;
             _character = null;
             _overlays = new RawImage[0];
             _bubble = null;
             _bubbleText = null;
-            _characterOption = null;
+            _tail = null;
+            _buttonRow = null;
             BubbleVisible = false;
-            PanelVisible = false;
         }
 
         // -- character ---------------------------------------------------------------
@@ -868,15 +907,50 @@ namespace ClippyAssistant
             _refreshing = true;
             try
             {
-                _characterOption.options = new List<string>(_installedCharacters);
+                // Only write when something actually differs. This runs on every
+                // refresh, including the one triggered by the player clicking the
+                // arrows, and reassigning the control's own list and index while it
+                // is mid-click makes it fight the input.
+                if (!SameStrings(_characterOption.options, _installedCharacters))
+                {
+                    _characterOption.options = new List<string>(_installedCharacters);
+                }
+
                 int index = _installedCharacters.IndexOf(_settings.Character);
-                _characterOption.Index = index < 0 ? 0 : index;
+                if (index < 0)
+                {
+                    index = 0;
+                }
+                if (_characterOption.Index != index)
+                {
+                    _characterOption.Index = index;
+                }
             }
             catch (Exception e)
             {
                 Log.Warn("Could not fill the character selector: " + e.Message);
             }
             _refreshing = false;
+        }
+
+        private static bool SameStrings(List<string> a, List<string> b)
+        {
+            if (a == null || b == null)
+            {
+                return a == b;
+            }
+            if (a.Count != b.Count)
+            {
+                return false;
+            }
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a[i] != b[i])
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         public void RefreshPanel()

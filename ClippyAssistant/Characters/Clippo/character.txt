@@ -1,9 +1,9 @@
 # Character pack manifest -- see ../README.md for the full format.
 # Lines starting with '#' are comments. Keys are case-insensitive.
 
-name = Clip
+name = Clippo
 author = Procedurally generated (tools/generate_character_art.py)
-description = A helpful bent-wire office assistant.
+description = A helpful bent-wire office assistant. Original art, not a Microsoft asset -- for the real Clippy, install the clippy.js agents.
 
 # Size of one animation cell inside the sheets, in pixels.
 cell_width = 128

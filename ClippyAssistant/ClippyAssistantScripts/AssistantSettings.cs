@@ -19,7 +19,7 @@ namespace ClippyAssistant
         private const string FileName = DirName + "/settings.txt";
 
         public bool Enabled = true;
-        public string Character = "clippy";
+        public string Character = "Clippo";
 
         public bool ShowInMenus = true;
         public bool ShowInBuilder = true;
@@ -131,7 +131,7 @@ namespace ClippyAssistant
         {
             if (Character == null || Character.Trim().Length == 0)
             {
-                Character = "clippy";
+                Character = "Clippo";
             }
             TipInterval = Mathf.Clamp(TipInterval, 15f, 600f);
             Scale = Mathf.Clamp(Scale, 0.5f, 2.5f);

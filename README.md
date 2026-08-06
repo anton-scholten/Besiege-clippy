@@ -4,9 +4,11 @@ An always-on office assistant for [Besiege](https://store.steampowered.com/app/3
 It hovers over the game and offers tips — on the main menu, while you're building,
 and while your machine is busy falling apart mid-simulation.
 
-The character is a swappable skin. The default one is an original bent-wire
-paperclip, drawn procedurally; drop another folder into `Characters/` to replace
-it entirely.
+The character is a swappable skin. The one that ships with the mod is **Clippo**,
+an original bent-wire paperclip drawn procedurally — no relation to the real
+Clippy, which you can install separately along with nine other Office Assistants
+(see [Swapping the character](#swapping-the-character)). Drop another folder into
+`Characters/` to replace it entirely.
 
 ```
 It looks like you're building a siege engine.
@@ -132,7 +134,7 @@ ClippyAssistant/                  the folder Besiege loads
   ClippyAssistantScripts/*.cs     mod source
     UIFactory.cs                  the only file that talks to UI Factory 3
     AssistantView.cs              character, speech bubble, options window
-  Characters/clippy/              default character pack (art + character.txt)
+  Characters/Clippo/              default character pack (art + character.txt)
   Tips/*.txt                      tip content
   Resources/                      mod list icon and workshop thumbnail
 tools/build.sh                    compiles the mod with Besiege's own compiler

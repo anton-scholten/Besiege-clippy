@@ -49,8 +49,17 @@ namespace ClippyAssistant
     {
         public const string CharactersDir = "Characters";
 
-        /// <summary>Pack whose UI skin is borrowed when a pack ships none of its own.</summary>
-        private const string SkinFallbackFolder = "clippy";
+        /// <summary>
+        /// Pack whose UI skin is borrowed when a pack ships none of its own: the
+        /// mod's own bundled character. Named "Clippo" rather than "Clippy" so it
+        /// cannot collide with the downloaded Clippy agent -- folder names differing
+        /// only in case are the same folder on Windows, and the agent fetcher would
+        /// have written straight over this pack.
+        ///
+        /// The folder name is what the options panel lists, so it is capitalised to
+        /// match the downloaded agents.
+        /// </summary>
+        private const string SkinFallbackFolder = "Clippo";
 
         public string Folder;
         public string Name = "Assistant";

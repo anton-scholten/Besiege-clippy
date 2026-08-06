@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the default 'clippy' character pack for the Besiege assistant mod.
+"""Generate the default 'Clippo' character pack for the Besiege assistant mod.
 
 Everything here is drawn procedurally with PIL -- the character is an original
 bent-wire paperclip design, not a Microsoft asset. Run this to regenerate the
@@ -7,7 +7,7 @@ sprite sheets, the speech-bubble skin and the mod icons:
 
     python3 tools/generate_character_art.py
 
-Output goes to ClippyAssistant/Characters/clippy/ and ClippyAssistant/Resources/.
+Output goes to ClippyAssistant/Characters/Clippo/ and ClippyAssistant/Resources/.
 
 To build a different character pack, either copy this script and change the
 drawing routines, or ignore it entirely and hand-draw sprite sheets that match
@@ -25,7 +25,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-PACK_DIR = os.path.join(ROOT, "ClippyAssistant", "Characters", "clippy")
+PACK_DIR = os.path.join(ROOT, "ClippyAssistant", "Characters", "Clippo")
 RES_DIR = os.path.join(ROOT, "ClippyAssistant", "Resources")
 
 CELL = 128          # final pixel size of one animation frame
@@ -507,9 +507,10 @@ def write_character_manifest(sheets):
         "# Character pack manifest -- see ../README.md for the full format.",
         "# Lines starting with '#' are comments. Keys are case-insensitive.",
         "",
-        "name = Clip",
+        "name = Clippo",
         "author = Procedurally generated (tools/generate_character_art.py)",
-        "description = A helpful bent-wire office assistant.",
+        "description = A helpful bent-wire office assistant. Original art, not a "
+        "Microsoft asset -- for the real Clippy, install the clippy.js agents.",
         "",
         "# Size of one animation cell inside the sheets, in pixels.",
         "cell_width = %d" % CELL,

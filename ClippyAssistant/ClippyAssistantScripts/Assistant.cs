@@ -167,13 +167,17 @@ namespace ClippyAssistant
                 }
             }
 
-            _pack = pack;
-            if (_pack == null)
+            if (pack == null)
             {
                 Log.Error("No usable character pack found in " + CharacterPack.CharactersDir + "/");
+                // Keep whatever is already on screen rather than dropping to null.
+                // A null pack hides the assistant, and hiding the assistant closes
+                // the options panel -- which is the one thing the player needs in
+                // order to pick a character that does load.
                 return;
             }
 
+            _pack = pack;
             _view.Build(_pack);
             _view.SetInstalledCharacters(CharacterPack.ListInstalled());
             SetMood(Mood.Idle, false);
