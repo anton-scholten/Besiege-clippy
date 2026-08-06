@@ -71,7 +71,8 @@ namespace ClippyAssistant
     ///  - otherwise advance by one frame;
     ///  - the resulting index is clamped to the last frame;
     ///  - on reaching the last frame, an animation with UseExitBranching waits
-    ///    there instead of finishing, so idle loops can be broken off cleanly.
+    ///    there instead of finishing, so idle loops can be broken off cleanly --
+    ///    and, crucially, goes on drawing the frame before it while it waits.
     ///
     /// The weighted branching is what makes the classic agents wander between
     /// several idle behaviours instead of looping one clip.
@@ -82,6 +83,18 @@ namespace ClippyAssistant
 
         private AnimationClip _clip;
         private int _index = -1;
+        /// <summary>
+        /// The frame actually on screen, which is not always the frame the animation
+        /// has advanced to.
+        ///
+        /// An agent's last frame is usually blank -- an end marker rather than a
+        /// picture -- and an animation that waits on its last frame would sit on that
+        /// blank and disappear. clippy.js does not adopt the last frame's data while
+        /// it is waiting there, so the character stays on screen; this is that rule.
+        /// Bonzi and Peedy vanish without it, since almost every animation they have
+        /// ends this way.
+        /// </summary>
+        private int _display = -1;
         private float _timer;
         private bool _exiting;
         private bool _finished;
@@ -108,11 +121,11 @@ namespace ClippyAssistant
         {
             get
             {
-                if (_clip == null || _index < 0 || _index >= _clip.FrameCount)
+                if (_clip == null || _display < 0 || _display >= _clip.FrameCount)
                 {
                     return null;
                 }
-                return _clip.Frames[_index];
+                return _clip.Frames[_display];
             }
         }
 
@@ -120,6 +133,7 @@ namespace ClippyAssistant
         {
             _clip = clip;
             _index = -1;
+            _display = -1;
             _timer = 0f;
             _exiting = false;
             _finished = false;
@@ -201,10 +215,23 @@ namespace ClippyAssistant
             bool frameChanged = wasFirst || next != _index;
             _index = next;
 
+            bool canWait = _clip.UseExitBranching && !_exiting;
+            bool atLast = _index == _clip.FrameCount - 1 && !_clip.Loop;
+
+            // Arriving at the last frame of an exit-branching animation moves the
+            // position but not the picture. That frame is an end marker -- blank,
+            // zero duration -- and adopting it is what made a waiting agent
+            // disappear. It is drawn only on the way out, when it means something.
+            if (!(atLast && canWait) || _display < 0)
+            {
+                _display = _index;
+            }
+
             if (!frameChanged)
             {
-                // Nothing advanced, so we are sitting on the final frame.
-                if (_clip.UseExitBranching && !_exiting)
+                // Nothing advanced: either the final frame, or a frame that branches
+                // to itself, which is how an idle animation marks time.
+                if (canWait)
                 {
                     _waiting = true;
                 }
@@ -215,9 +242,9 @@ namespace ClippyAssistant
                 return;
             }
 
-            if (_index == _clip.FrameCount - 1 && !_clip.Loop)
+            if (atLast)
             {
-                if (_clip.UseExitBranching && !_exiting)
+                if (canWait)
                 {
                     _waiting = true;
                 }
@@ -230,12 +257,15 @@ namespace ClippyAssistant
 
         private int NextFrameIndex()
         {
-            if (_index < 0)
+            if (_display < 0)
             {
                 return 0;
             }
 
-            AnimationFrame frame = _clip.Frames[_index];
+            // Branches are read off the frame being shown rather than the position
+            // the animation has reached: while waiting those differ, and it is the
+            // visible frame that knows its own way out.
+            AnimationFrame frame = _clip.Frames[_display];
 
             if (_exiting && frame.ExitBranch >= 0)
             {

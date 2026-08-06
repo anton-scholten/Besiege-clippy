@@ -137,6 +137,14 @@ python3 tools/fetch_agents.py --list      # see what is available
 python3 tools/fetch_agents.py Clippy Rover  # just these two
 ```
 
+Nearly every animation these agents have ends on an **empty frame of zero
+duration** — an end marker, not a picture. Peedy has one in 59 of his 85
+animations, Bonzi in 20 of 73. Two rules keep that from making the character
+vanish, both taken from how clippy.js itself steps its animator: an animation
+waiting on its last frame goes on drawing the frame before it, and a frame with
+no images at all never replaces what is on screen. Rover, alone among the ten,
+has no empty frames and so never showed the problem.
+
 Those sprite sheets are colour-keyed: their see-through pixels are magenta with
 zero alpha. Zero alpha hides a pixel but not its colour, and bilinear filtering
 mixes the texels around each sample — so the magenta blends into the character's

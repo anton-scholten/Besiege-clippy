@@ -535,6 +535,17 @@ namespace ClippyAssistant
                 return;
             }
 
+            // A frame that draws nothing at all is an end marker, not a picture:
+            // agents finish nearly every animation on an empty frame of zero
+            // duration. Blanking the character for it makes them flicker out between
+            // animations, so the last real frame is left up instead. A frame that
+            // supplies *some* layers still hides the rest -- that is how an agent
+            // turns an overlay off mid-animation.
+            if (frame.Overlays.Length == 0)
+            {
+                return;
+            }
+
             for (int i = 0; i < _overlays.Length; i++)
             {
                 RawImage layer = _overlays[i];

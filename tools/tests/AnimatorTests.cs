@@ -83,6 +83,38 @@ public class AnimTest {
         c.Update(1.0f);
         Check("one long frame consumes many short frames", c.Finished);
 
+        // --- an animation that waits must not wait on a blank frame -------------
+        // Agents end nearly every animation with an empty frame of zero duration: an
+        // end marker, not a picture. Waiting on it is what made Bonzi and Peedy
+        // disappear, so the frame before it must stay on screen.
+        AnimationClip held = new AnimationClip();
+        held.UseExitBranching = true;
+        AnimationFrame i0 = new AnimationFrame();
+        i0.Duration = 0.1f;
+        i0.Overlays = new UnityEngine.Rect[] { new UnityEngine.Rect(0f, 0f, 0.1f, 0.1f) };
+        AnimationFrame i1 = new AnimationFrame();
+        i1.Duration = 0.1f;
+        i1.Overlays = new UnityEngine.Rect[] { new UnityEngine.Rect(0.1f, 0f, 0.1f, 0.1f) };
+        i1.ExitBranch = 2;
+        AnimationFrame blank = new AnimationFrame();       // no overlays, no duration
+        blank.Duration = 0f;
+        held.Frames = new AnimationFrame[] { i0, i1, blank };
+
+        Animator e = new Animator();
+        e.Play(held);
+        e.Update(0.1f);
+        Check("waiting: reached the last visible frame", e.Current == i1);
+        e.Update(0.1f);
+        Check("waiting: holds rather than finishing", e.Waiting && !e.Finished);
+        Check("waiting: still showing something", e.Current == i1);
+        Check("waiting: never shows the blank end frame", e.Current != blank);
+        for (int i = 0; i < 20; i++) e.Update(0.1f);
+        Check("waiting: stays visible however long it waits", e.Current == i1);
+        e.RequestExit();
+        e.Update(0.1f);
+        Check("exit from the wait uses the visible frame's branch", e.Current == blank);
+        Check("and then the clip is done", e.Finished);
+
         // --- looping grid clip never finishes -----------------------------------
         AnimationClip grid = new AnimationClip();
         grid.Loop = true;
