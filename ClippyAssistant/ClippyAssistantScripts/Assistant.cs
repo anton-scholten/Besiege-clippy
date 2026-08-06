@@ -486,7 +486,16 @@ namespace ClippyAssistant
         /// </summary>
         private void PlayFrameSound(AnimationFrame frame)
         {
-            if (!_settings.Sound || frame.Sound == null || _voice == null || _pack == null)
+            // Not Clamp01: volume can be typed above 100% in the options panel, and
+            // PlayOneShot's scale genuinely amplifies past 1.
+            float volume = Mathf.Clamp(_settings.SoundVolume,
+                                       AssistantSettings.MinVolume,
+                                       AssistantSettings.MaxVolume);
+
+            // Silence is the volume being zero. There is no separate switch, because
+            // a switch and a slider that both mean "no sound" can disagree, and then
+            // turning the volume up does nothing for reasons the player cannot see.
+            if (volume <= 0f || frame.Sound == null || _voice == null || _pack == null)
             {
                 return;
             }
@@ -494,11 +503,7 @@ namespace ClippyAssistant
             AudioClip clip = _pack.GetSound(frame.Sound);
             if (clip != null)
             {
-                // Not Clamp01: volume can be typed above 100% in the options panel,
-                // and PlayOneShot's scale genuinely amplifies past 1.
-                _voice.PlayOneShot(clip, Mathf.Clamp(_settings.SoundVolume,
-                                                     AssistantSettings.MinVolume,
-                                                     AssistantSettings.MaxVolume));
+                _voice.PlayOneShot(clip, volume);
             }
         }
 

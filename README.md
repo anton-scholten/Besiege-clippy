@@ -59,6 +59,10 @@ The options panel covers size, tip frequency, volume, which character is active,
 and whether the assistant appears in menus / the builder / simulation
 independently.
 
+The character and its speech bubble are sized separately, and neither multiplies
+the other — a large character with ordinary-sized text, or a small one with text
+you can read across the room, are both a single slider away.
+
 Each slider has an editable box beside it. The slider spans the range worth
 having fine control over; the box accepts anything up to the setting's real
 limits, which are wider:
@@ -66,7 +70,8 @@ limits, which are wider:
 | Setting | Slider | Typed |
 | --- | --- | --- |
 | Tip interval | 15–600 s | 1 s – 24 h |
-| Size | 0.5–2.5× | 0.1–10× |
+| Assistant size | 0.5–2.5× | 0.1–10× |
+| Dialogue size | 0.5–2.5× | 0.1–10× |
 | Volume | 0–100% | 0–200% (amplified) |
 
 Type past the slider's reach and it simply parks at its end while the real value

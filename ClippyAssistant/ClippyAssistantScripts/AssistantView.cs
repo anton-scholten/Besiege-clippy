@@ -91,12 +91,13 @@ namespace ClippyAssistant
         private Toggle _builderToggle;
         private Toggle _simulationToggle;
         private Toggle _autoTipsToggle;
-        private Toggle _soundToggle;
         private UnityEngine.UI.Slider _intervalSlider;
         private UnityEngine.UI.Slider _sizeSlider;
+        private UnityEngine.UI.Slider _bubbleSizeSlider;
         private UnityEngine.UI.Slider _volumeSlider;
         private UnityEngine.UI.InputField _intervalInput;
         private UnityEngine.UI.InputField _sizeInput;
+        private UnityEngine.UI.InputField _bubbleSizeInput;
         private UnityEngine.UI.InputField _volumeInput;
         private UnityEngine.UI.InputField _customTextInput;
         private Besiege.UI.Bridge.Option _characterOption;
@@ -453,12 +454,13 @@ namespace ClippyAssistant
             _builderToggle = null;
             _simulationToggle = null;
             _autoTipsToggle = null;
-            _soundToggle = null;
             _intervalSlider = null;
             _sizeSlider = null;
+            _bubbleSizeSlider = null;
             _volumeSlider = null;
             _intervalInput = null;
             _sizeInput = null;
+            _bubbleSizeInput = null;
             _volumeInput = null;
             _customTextInput = null;
             PanelVisible = false;
@@ -559,9 +561,21 @@ namespace ClippyAssistant
 
         public void ApplyScale()
         {
+            float character = Mathf.Max(0.1f, _settings.Scale);
             if (_root != null)
             {
-                _root.localScale = Vector3.one * Mathf.Max(0.1f, _settings.Scale);
+                _root.localScale = Vector3.one * character;
+            }
+
+            // The bubble hangs off the character, so it has already inherited the
+            // character's scale; dividing it back out is what makes the two sizes
+            // independent instead of one multiplying the other. The bubble's pivot
+            // is the corner nearest the character, so it grows away from it and the
+            // tail stays where it was.
+            if (_bubble != null)
+            {
+                _bubble.localScale = Vector3.one * (Mathf.Max(0.1f, _settings.BubbleScale) / character);
+                LayoutBubble();
             }
         }
 
@@ -653,15 +667,23 @@ namespace ClippyAssistant
             // the bubble is offset from it, so its position in the bubble's own
             // width is just arithmetic -- and that is what makes the tail point at
             // the assistant instead of merely near it.
+            //
+            // The bubble carries its own scale now, so its footprint around the
+            // character is its size times that scale; the anchored position is not
+            // scaled, since it is measured in the character's space.
             float width = Mathf.Max(1f, _bubble.sizeDelta.x);
             float height = Mathf.Max(1f, _bubble.sizeDelta.y);
-            float bubbleLeft = _bubble.anchoredPosition.x - _bubble.pivot.x * width;
-            float bubbleBottom = _bubble.anchoredPosition.y - _bubble.pivot.y * height;
-            float bubbleTop = bubbleBottom + height;
+            float scale = Mathf.Max(0.01f, _bubble.localScale.x);
+            float spanX = width * scale;
+            float spanY = height * scale;
+            float bubbleLeft = _bubble.anchoredPosition.x - _bubble.pivot.x * spanX;
+            float bubbleBottom = _bubble.anchoredPosition.y - _bubble.pivot.y * spanY;
+            float bubbleTop = bubbleBottom + spanY;
 
-            // Keep the tail clear of the rounded corners.
+            // Keep the tail clear of the rounded corners. A fraction of the edge, so
+            // the scale cancels and both sides of the comparison stay in one space.
             float margin = Mathf.Clamp01(TailSize * 0.9f / width);
-            float along = Mathf.Clamp((0f - bubbleLeft) / width, margin, 1f - margin);
+            float along = Mathf.Clamp((0f - bubbleLeft) / spanX, margin, 1f - margin);
 
             // Which edge faces the character decides everything else.
             bool characterAbove = 0f >= bubbleTop;
@@ -802,11 +824,6 @@ namespace ClippyAssistant
                 _settings.AutoTips = on;
                 CommitSettings();
             });
-            _soundToggle = AddToggleRow(ref y, "Character sounds", delegate(bool on)
-            {
-                _settings.Sound = on;
-                CommitSettings();
-            });
 
             AddSeparator(ref y);
 
@@ -832,13 +849,23 @@ namespace ClippyAssistant
                     _settings.TipInterval = v;
                     CommitSettings();
                 });
-            _sizeSlider = AddSliderRow(ref y, "Size (x)",
+            _sizeSlider = AddSliderRow(ref y, "Assistant size",
                 0.5f, 2.5f,
                 AssistantSettings.MinScale, AssistantSettings.MaxScale,
                 0.05f, "0.00", 1f, _settings.Scale,
                 out _sizeInput, delegate(float v)
                 {
                     _settings.Scale = v;
+                    ApplyScale();
+                    CommitSettings();
+                });
+            _bubbleSizeSlider = AddSliderRow(ref y, "Dialogue size",
+                0.5f, 2.5f,
+                AssistantSettings.MinScale, AssistantSettings.MaxScale,
+                0.05f, "0.00", 1f, _settings.BubbleScale,
+                out _bubbleSizeInput, delegate(float v)
+                {
+                    _settings.BubbleScale = v;
                     ApplyScale();
                     CommitSettings();
                 });
@@ -1359,7 +1386,6 @@ namespace ClippyAssistant
             SetToggle(_builderToggle, _settings.ShowInBuilder);
             SetToggle(_simulationToggle, _settings.ShowInSimulation);
             SetToggle(_autoTipsToggle, _settings.AutoTips);
-            SetToggle(_soundToggle, _settings.Sound);
 
             if (_customTextInput != null && !_customTextInput.isFocused &&
                 _customTextInput.text != _settings.CustomText)
@@ -1369,10 +1395,12 @@ namespace ClippyAssistant
 
             SetInput(_intervalInput, _settings.TipInterval, "0", 1f);
             SetInput(_sizeInput, _settings.Scale, "0.00", 1f);
+            SetInput(_bubbleSizeInput, _settings.BubbleScale, "0.00", 1f);
             SetInput(_volumeInput, _settings.SoundVolume, "0", 100f);
 
             SetSlider(_intervalSlider, _settings.TipInterval);
             SetSlider(_sizeSlider, _settings.Scale);
+            SetSlider(_bubbleSizeSlider, _settings.BubbleScale);
             SetSlider(_volumeSlider, _settings.SoundVolume);
 
             _refreshing = false;

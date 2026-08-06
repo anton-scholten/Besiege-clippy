@@ -60,15 +60,25 @@ namespace ClippyAssistant
             get { return HasCustomText ? CustomText.Trim().Replace("\\n", "\n") : ""; }
         }
 
-        /// <summary>Play the character's own voice clips, if its pack ships any.</summary>
-        public bool Sound = true;
+        /// <summary>
+        /// Volume for the character's own voice clips, if its pack ships any.
+        /// Zero is off; there is no separate on/off setting, since this says it.
+        /// </summary>
         public float SoundVolume = 0.7f;
 
         /// <summary>Seconds between idle tips.</summary>
         public float TipInterval = 75f;
 
-        /// <summary>Overall size multiplier for the character and its bubble.</summary>
+        /// <summary>Size multiplier for the character itself.</summary>
         public float Scale = 1f;
+
+        /// <summary>
+        /// Size multiplier for the speech bubble. Independent of <see cref="Scale"/>
+        /// rather than a multiple of it: a big character with small text, or the
+        /// reverse, are both reasonable things to want, and neither is possible if
+        /// one size drags the other along with it.
+        /// </summary>
+        public float BubbleScale = 1f;
 
         /// <summary>Character anchor as a fraction of the screen, so it survives resolution changes.</summary>
         public float AnchorX = 0.9f;
@@ -96,10 +106,20 @@ namespace ClippyAssistant
                     s.ShowInSimulation = cfg.GetBool("show_in_simulation", s.ShowInSimulation);
                     s.AutoTips = cfg.GetBool("auto_tips", s.AutoTips);
                     s.CustomText = Unescape(cfg.GetString("custom_text", s.CustomText));
-                    s.Sound = cfg.GetBool("sound", s.Sound);
                     s.SoundVolume = cfg.GetFloat("sound_volume", s.SoundVolume);
+                    // "sound" was a separate on/off switch. It is gone, but a file
+                    // written while it was off means silence, and silence is what
+                    // its owner should still get.
+                    if (!cfg.GetBool("sound", true))
+                    {
+                        s.SoundVolume = 0f;
+                    }
                     s.TipInterval = cfg.GetFloat("tip_interval", s.TipInterval);
                     s.Scale = cfg.GetFloat("scale", s.Scale);
+                    // Defaults to the character's size, not to 1: "scale" used to
+                    // size both, so a settings file written before the split still
+                    // looks the way its owner left it.
+                    s.BubbleScale = cfg.GetFloat("bubble_scale", s.Scale);
                     s.AnchorX = cfg.GetFloat("anchor_x", s.AnchorX);
                     s.AnchorY = cfg.GetFloat("anchor_y", s.AnchorY);
                 }
@@ -144,10 +164,11 @@ namespace ClippyAssistant
                 sb.AppendLine("# Type a message here (or in the options panel) and the assistant");
                 sb.AppendLine("# will hold it up and stay open. Clear it to get tips back.");
                 sb.AppendLine("custom_text = " + Escape(CustomText));
-                sb.AppendLine("sound = " + Bool(Sound));
+                sb.AppendLine("# Zero is silent.");
                 sb.AppendLine("sound_volume = " + Num(SoundVolume));
                 sb.AppendLine("tip_interval = " + Num(TipInterval));
                 sb.AppendLine("scale = " + Num(Scale));
+                sb.AppendLine("bubble_scale = " + Num(BubbleScale));
                 sb.AppendLine("anchor_x = " + Num(AnchorX));
                 sb.AppendLine("anchor_y = " + Num(AnchorY));
 
@@ -175,6 +196,7 @@ namespace ClippyAssistant
             }
             TipInterval = Mathf.Clamp(TipInterval, MinTipInterval, MaxTipInterval);
             Scale = Mathf.Clamp(Scale, MinScale, MaxScale);
+            BubbleScale = Mathf.Clamp(BubbleScale, MinScale, MaxScale);
             SoundVolume = Mathf.Clamp(SoundVolume, MinVolume, MaxVolume);
             AnchorX = Mathf.Clamp01(AnchorX);
             AnchorY = Mathf.Clamp01(AnchorY);
