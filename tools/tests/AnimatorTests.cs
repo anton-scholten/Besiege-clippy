@@ -9,7 +9,11 @@ public class AnimTest {
         if (!ok) fails++;
     }
 
-    public static void Main() {
+    public static void Main(string[] args) {
+        // Optional: the repository's Tips folder, so the tip files themselves can
+        // be checked against the pools the code raises. run-tests.sh passes it.
+        WatchTests.TipsDir = args.Length > 0 ? args[0] : null;
+
         // A synthetic agent in clippy.js shape (not Microsoft data): frame 1 always
         // branches back to frame 1 (weight 100) and declares an exit branch to 2.
         string agent = @"clippy.ready('Test', {
@@ -129,6 +133,9 @@ public class AnimTest {
 
         Console.WriteLine();
         fails += KeyMarkupTests.Run();
+
+        Console.WriteLine();
+        fails += WatchTests.Run();
 
         Console.WriteLine(fails == 0 ? "\nALL PASS" : "\n" + fails + " FAILURE(S)");
         Environment.Exit(fails == 0 ? 0 : 1);

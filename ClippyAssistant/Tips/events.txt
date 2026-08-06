@@ -16,7 +16,17 @@
 #   player.join        Events.OnPlayerJoin      (multiplayer)
 #   player.leave       Events.OnPlayerLeave     (multiplayer)
 #
+# The rest have no event behind them and are polled twice a second instead:
+#   machine.fire       a block on your machine caught fire
+#   level.fire         something in the level caught fire
+#   npc.died           a villager, animal or soldier was killed
+#   godtool.*          that god tool was switched on
+#   time.slow          the time slider was pulled into slow motion
+#   level.long         ten more minutes spent on the same campaign level
+#
 # Each key is rate limited to once every 30 seconds, so nothing here can nag.
+# The god tools, slow motion and the long-level nudge are things you do on
+# purpose, so those three only speak up about 60% of the time -- see LevelWatch.
 
 [level.enter]
 @mood = greet
@@ -93,3 +103,93 @@ think | Burning a structure down counts as destroying it, and it is usually chea
 sad | Someone did not survive that.
 celebrate | Casualties are, technically, progress.
 Villagers panic and run once things start breaking. Herding them is harder than catching them.
+
+
+# -- God tools ----------------------------------------------------------------
+#
+# One section per tool on the god tools bar, raised when that tool is switched
+# on. The topics are what makes a later tip lean the same way, so keep them in
+# step with ToolTopics in LevelWatch.cs.
+
+[godtool.pyro]
+@mood = alert
+@topics = godtools, pyro
+It looks like you're setting the world on fire.\nWould you like help with that?
+FIRE MODE lights whatever you click. Wooden blocks burn, metal ones do not.
+think | Fire spreads between things that touch. Start it in the middle of a village, not at the edge.
+
+[godtool.grab]
+@mood = idea
+@topics = godtools, godhand
+DRAG MODE gives you a hand the size of the sky. Try not to squeeze.
+Dragging a machine mid-run is the quickest way to find out which joint is weakest.
+think | You can drag the level's own objects too, which is a legitimate way to lose a castle.
+
+[godtool.invincible]
+@mood = celebrate
+@topics = godtools, invincible
+INVINCIBILITY holds every joint together. It also hides the flaw you were about to find.
+Nothing can break now. Nothing can teach you anything either.
+think | Good for filming a run. Less good for testing one.
+
+[godtool.ammo]
+@mood = celebrate
+@topics = godtools, ammo
+INFINITE AMMO. CANNONS, CROSSBOWS and BOLTERS never run dry again.
+alert | Firing forever still costs frames. Check the frame rate before you blame the machine.
+
+[godtool.fuel]
+@mood = celebrate
+@topics = godtools, fuel
+INFINITE FUEL. Anything that burns through a tank now burns through it forever.
+think | Endless thrust changes the design problem: now the limit is what your frame survives.
+
+[godtool.zerog]
+@mood = idea
+@topics = godtools, gravity
+ZERO G. Nothing falls, including the parts that were holding everything up.
+With gravity off, weight stops mattering and thrust does not. Machines fly very differently.
+think | A machine that works in zero gravity usually collapses the moment you switch it back on.
+
+[godtool.cannonballs]
+@mood = alert
+@topics = godtools, cannonballs
+EXPLOSIVE CANNONBALLS. Every shot from a CANNON now arrives with an opinion.
+alert | Explosions push your own machine as well. Try not to fire at something you are leaning on.
+
+[godtool.nofire]
+@mood = talk
+@topics = godtools, fireproof
+Fire is off. FLAME THROWERS still spray, nothing catches.
+Useful when the machine you are testing keeps burning itself down.
+
+[godtool.explode]
+@mood = alert
+@topics = godtools, explode
+It looks like you're about to click on something.\nWould you like help with that?
+EXPLODE ON CLICK does exactly what it says, and there is no undo out here.
+
+[godtool.nobounds]
+@mood = idea
+@topics = godtools, bounds
+The bounds are off. Nothing will stop you leaving the level now.
+think | Without bounds the level keeps simulating wherever you end up, including a long way down.
+
+
+# -- Slow motion and long levels ----------------------------------------------
+
+[time.slow]
+@mood = think
+@topics = slowmotion
+It looks like you're slowing things down.\nWould you like help with that?
+Slow motion is the only way to see which joint gives first.
+Slowing time gives the physics more steps per second of simulation, so a machine holds together better than it does at full speed.
+alert | If it only survives in slow motion, it does not survive.
+
+[level.long]
+@mood = think
+It looks like you've been here a while.\nWould you like help with that?
+If ten minutes of building has not cracked it, the design is the problem, not the detail.
+Still on this one? Try solving it badly first, then make the bad version faster.
+idea | [key:Building/FindBlock] finds a block by name, if you are hunting for the one you half remember.
+The objective is worth re-reading. Levels are usually narrower than they look.

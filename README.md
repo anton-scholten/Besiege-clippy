@@ -130,11 +130,21 @@ fades rather than sticking.
 | `damage` | shedding blocks mid-run |
 | `destruction` | your machine or a level object destroyed |
 | `npc` | a villager, animal or soldier killed |
+| `godtools` | switching on a god tool — each tool has its own topic too |
+| `slowmotion` | pulling the time slider below normal speed |
 
 Block topics match a tip that merely *names* the block, so the tips written
 before this existed became context-aware without being retagged. Fire, casualties
 and damage have no mod-loader events behind them — they're polled off
 `Block.IsBurning` and `Entity.IsDestroyed` twice a second while simulating.
+
+**It notices what you reach for.** Switch on a god tool and it has something to
+say about that specific tool; drop into slow motion and it will tell you what to
+watch for; spend another ten minutes stuck on the same campaign level and it will
+suggest you start over rather than keep fiddling. Those three are deliberate acts
+rather than things that happen to you, so it only comments about 60% of the time,
+and slow motion is ignored when the time slider is in auto mode — that is the
+game slowing itself down, not you.
 
 The bias is deliberately not absolute (about three times in four): an assistant
 that comments on everything you do is worse than one that sometimes does.

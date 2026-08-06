@@ -41,4 +41,12 @@ think | If the same part always breaks first, it is carrying more load than it l
 celebrate | Structures collapse once enough of the supports are gone. Aim low.
 @topics = npc
 Villagers scatter when the ground shakes. Cut them off rather than chasing them.
+@topics = godtools
+@mood = think
+A god tool answers a different question than a run does. Turn it off before you decide the machine works.
+The tools stay on until you switch them off, and they reset when you leave the level.
+@topics = slowmotion
+Slow motion costs you nothing but patience, and it is the only way to watch a joint let go.
+@mood = talk
+Time runs slow for the whole level, so anything you were racing is slower too.
 @topics =

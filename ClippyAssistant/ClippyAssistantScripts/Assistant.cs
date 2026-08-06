@@ -579,7 +579,7 @@ namespace ClippyAssistant
             // gets said. Runs whether or not the assistant is on screen, so it does
             // not come back from a hidden stretch still fixated on old news.
             _topics.Decay(Time.unscaledDeltaTime);
-            _watch.Poll(Now, GameContext.Simulating, _topics, QueueEventTip);
+            _watch.Poll(Now, GameContext.Simulating, GameContext.SceneName, _topics, QueueEventTip);
 
             HandleHotkeys();
 

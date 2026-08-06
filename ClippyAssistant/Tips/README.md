@@ -89,6 +89,30 @@ Delete a section to silence that event. Each event is rate-limited to once every
 | `level.fire` | something in the level catches fire |
 | `npc.died` | a villager, animal or soldier is killed |
 | `player.join` / `player.leave` | multiplayer |
+| `godtool.*` | a god tool is switched on — see below |
+| `time.slow` | the time slider is pulled into slow motion |
+| `level.long` | another ten minutes on the same campaign level |
+
+One section per god tool, named after the tool rather than the button:
+
+| Section | Tool |
+| --- | --- |
+| `godtool.pyro` | fire on click |
+| `godtool.grab` | drag mode, the god hand |
+| `godtool.invincible` | invincibility |
+| `godtool.ammo` / `godtool.fuel` | infinite ammo / fuel |
+| `godtool.zerog` | zero gravity |
+| `godtool.cannonballs` | explosive cannonballs |
+| `godtool.nofire` | fire disabled |
+| `godtool.explode` | explode on click |
+| `godtool.nobounds` | bounds removed |
+
+These last three groups are things you do **on purpose**, so unlike the rest they
+only speak up about 60% of the time — an assistant that remarks on every touch of
+the time slider is the thing everyone hated about the original. Slow motion is
+also ignored while the slider is in auto mode, because that is the game slowing
+itself down, not you. Only the numbered campaign scenes count as a level you can
+be stuck on; a sandbox is not somewhere you get stuck.
 
 ## Topics: tips that follow what you're doing
 
@@ -105,6 +129,9 @@ that topic becomes much likelier to be the next one shown. Interest decays with 
 | `npc` | a villager, animal or soldier killed |
 | `machine`, `level` | which of the two the above happened to |
 | `entity:<name>` | a specific level object destroyed |
+| `godtools` | any god tool switched on |
+| `pyro`, `godhand`, `invincible`, `ammo`, `fuel`, `gravity`, `cannonballs`, `fireproof`, `explode`, `bounds` | that particular tool |
+| `slowmotion` | time pulled below normal speed |
 
 **Block topics match tips that merely name the block.** A tip reading *"The PIN
 BLOCK freezes blocks in place"* is automatically relevant when a pin block is

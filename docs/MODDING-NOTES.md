@@ -247,8 +247,45 @@ INITIALISER, TITLE SCREEN
 LevelSelect, LevelSelect2..4, LevelSelectWater, LevelSelectSpace
 SANDBOX, BARREN EXPANSE, MISTY MOUNTAIN, WATER SANDBOX, LEGACY SANDBOX, LONE ORB
 MasterSceneMultiplayer
-1 .. 60+          (campaign levels, numbered)
+1 .. 70           (campaign levels, numbered)
+71 TakeOff .. 82 Castle   (space campaign, numbered with a name)
+CREDITS
 ```
+
+The full list is in `Besiege_Data/globalgamemanagers`, as `Assets/Scenes/...`
+paths. Campaign levels are the only scenes whose name begins with a digit, which
+is what `LevelWatch.IsCampaignLevel` goes on — everything else is named in words.
+
+### God tools are static flags
+
+`StatMaster.GodTools` is a public nested class of public static `bool`s, and it is
+what the toolbar buttons themselves read, so there is nothing to hook and no
+event — poll it and compare.
+
+```
+PyroMode  DragMode  UnbreakableMode  InfiniteAmmoMode  GravityDisabled
+ExplodingCannonballs  InfiniteFuel  DisableFire  ExplodeOnClick  HasBeenUsed
+```
+
+Remove-bounds is the odd one out: it lives on `StatMaster.Bounding.Enabled`, and
+the tool is on when that is **false** (`DisableBoundsButton.IsRuleOn` is the
+negation). All of them are reset per level by `GodTools.ResetGodTools()`, so a
+watcher has to re-baseline on a scene change or read the reset as the player
+switching everything off.
+
+### Besiege does not use `Time.timeScale`
+
+The time slider keeps its own scale on `TimeSlider.Instance.delegateTimeScale`
+(public property, 0–2, 1 = normal) and multiplies every delta by hand —
+`TimeSlider.DeltaTime()`. `Time.timeScale` is left alone, so reading it tells you
+nothing about slow motion. `TimeSlider` is a plain class, not a `MonoBehaviour`,
+so `Instance` is an ordinary null check.
+
+Auto mode — where the game slows *itself* to keep a heavy machine stable — moves
+the same value, and `TimeSliderView.autoScale` is private. The auto indicator is
+not: `SetAuto` does `autoIcon.enabled = b` in the same breath as setting the
+flag, and `TimeSliderView.Instance.autoIcon` is a public field. Reading the icon
+is how the mod tells "the player slowed time down" from "the game did".
 
 ## `LoadInTitleScreen`
 

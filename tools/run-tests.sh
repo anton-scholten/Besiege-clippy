@@ -44,11 +44,11 @@ done
     "$SRC_DIR/Json.cs" "$SRC_DIR/AnimationClip.cs" "$SRC_DIR/TipTopics.cs" \
     "$SRC_DIR/TipLibrary.cs" "$SRC_DIR/CharacterPack.cs" "$SRC_DIR/AgentPack.cs" \
     "$SRC_DIR/TextConfig.cs" "$SRC_DIR/Log.cs" \
-    "$SRC_DIR/KeyMarkup.cs" \
+    "$SRC_DIR/KeyMarkup.cs" "$SRC_DIR/LevelWatch.cs" \
     "$REPO_DIR/tools/tests/AnimatorTests.cs" "$REPO_DIR/tools/tests/TopicTests.cs" \
-    "$REPO_DIR/tools/tests/KeyMarkupTests.cs" >/dev/null
+    "$REPO_DIR/tools/tests/KeyMarkupTests.cs" "$REPO_DIR/tools/tests/WatchTests.cs" >/dev/null
 
-TARGET_ASM="$BUILD_DIR/tests.exe" "$BUILD_DIR/monohost"
+TARGET_ASM="$BUILD_DIR/tests.exe" "$BUILD_DIR/monohost" "$REPO_DIR/ClippyAssistant/Tips"
 
 # Every [key:...] in a tip has to name a control the game actually has, or the
 # tip prints the name instead of a key. The game writes its whole scheme to
