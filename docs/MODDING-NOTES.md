@@ -193,8 +193,50 @@ level, so this mod tracks simulation state from `Events.OnSimulationToggle`
 instead and classifies the rest from `SceneManager.GetActiveScene().name`.
 
 Only the `Modding` namespace is considered stable. Other game classes
-(`StatMaster`, `AddPiece`, …) are usable but can change without notice; this mod
-avoids them entirely.
+(`StatMaster`, `AddPiece`, …) are usable but can change without notice, and this
+mod avoids them everywhere except one file — see below.
+
+### `TextGenerator.characters` counts rich text markup
+
+Drawing a box around part of a `Text` means asking `cachedTextGenerator` where
+those characters landed. Its `characters` array has **one entry per character of
+the string you gave it, markup included** — the entries for a `<size=15>` carry
+no width and sit at the position of the glyph after them.
+
+So an index into the layout is an index into the raw string, not into the visible
+text. Counting only the characters that get drawn puts every box a tag's length
+to the left of what it is meant to be around, which looks exactly like a box
+around the first letter of the run: the tag entries pile up at one x with zero
+width, so the "run" collapses to a sliver.
+
+### Reading the player's real keybindings
+
+`Modding` exposes no way to ask what a control is bound to, so `Keybinds.cs`
+reaches into the game for it. This is the single exception to the rule above.
+
+```csharp
+ControlScheme scheme = InputManager.Scheme;   // == OptionsMaster.CustomControls
+scheme.Building[…]                            // General Building AdvancedBuilding
+                                              // Blocks LevelEditor
+```
+
+Each category is a `ControlScheme.ControlEntry[]`; an entry has a `Name` and one
+or more `ControlOption`, each holding a `KeyCode[]` chord. The names are the
+members of the `ControlScheme.*Controls` enums (`Flip`, `DeleteBlock`, `ToggleUI`)
+— an entry gets its name from `entryType.ToString()` in its constructor — and
+they are the same strings the game writes into `Besiege_Data/Controls.xml`, which
+makes that file a readable map of everything available.
+
+Mod keys need a different route. `Modding.ModKey` keeps `Trigger` and `Modifier`
+non-public and offers only "is it down"; the controls screen gets at them through
+`ControlScheme.GenerateModControlList(out defaults)`, which converts every loaded
+mod's keys into ordinary entries named `"<Mod name>: <key name>"`. That is a
+public static, so the mod uses it too.
+
+`InputManager.Scheme` is a plain static field, populated when options load, so it
+is readable on the title screen as well as in a level. Everything is still
+wrapped: a failure falls back to a table of Besiege's stock bindings, which is
+exactly what the tips would have hardcoded otherwise.
 
 ### Scene names
 

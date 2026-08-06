@@ -171,8 +171,11 @@ namespace ClippyAssistant
                     continue;
                 }
 
-                // [section] starts a new pool.
-                if (line[0] == '[' && line[line.Length - 1] == ']')
+                // [section] starts a new pool. A tip may both begin and end with a
+                // key token -- "[key:Building/Rotate] rotates, [key:Building/Flip]"
+                // -- which has this exact shape, so a colon rules it out: pool names
+                // never contain one and every key token does.
+                if (line[0] == '[' && line[line.Length - 1] == ']' && line.IndexOf(':') < 0)
                 {
                     pool = line.Substring(1, line.Length - 2).Trim();
                     defaultMood = Mood.Talk;

@@ -28,7 +28,7 @@ Fresh ground. Check what blocks this level gives you before designing around one
 @mood = idea
 It looks like you're launching a machine.\nWould you like help with that?
 Watch the first thing that breaks. That is your next fix.
-Press Space again to stop and reset everything.
+Press [key:General/Simulation] again to stop and reset everything.
 
 [simulation.stop]
 @mood = think
@@ -45,8 +45,8 @@ alert | If it broke at a joint, brace the joint. If it broke everywhere, brace e
 
 [machine.loaded]
 @mood = talk
-Machine loaded. Ctrl+Z still works if you change your mind about something.
-Loaded. Ctrl+F finds any block in the palette by name.
+Machine loaded. [key:Building/Undo] still works if you change your mind about something.
+Loaded. [key:Building/FindBlock] finds any block in the palette by name.
 
 [machine.saved]
 @mood = celebrate
@@ -56,12 +56,12 @@ Saved. The game keeps one machine per level, so save under a new level with care
 [block.first]
 @mood = idea
 It looks like you're building a machine.\nWould you like help with that?
-Good start. Hold R to rotate a block before placing it, F to flip it.
+Good start. Hold [key:Building/Rotate] to rotate a block before placing it, [key:Building/Flip] to flip it.
 
 [block.milestone]
 @mood = alert
 That is a lot of blocks. Block count costs frames, and frames cost races.
-Still going. Ctrl+D duplicates a selection if Advanced Building is on.
+Still going. [key:AdvancedBuilding/Duplicate] duplicates a selection if Advanced Building is on.
 think | Big machines flex. Braces are lighter than more structure.
 
 [player.join]

@@ -33,6 +33,13 @@ namespace ClippyAssistant
         private const float MinColumnHeight = IconButtonSize * 3f + IconButtonGap * 2f;
         private const float MaxColumnHeight = IconButtonSize * 3f + IconButtonMaxGap * 2f;
         private const float TailSize = 26f;
+        /// <summary>Air between a key's letters and the box drawn around them.</summary>
+        private const float KeyCapPadding = 5f;
+        private const float KeyCapPaddingY = 3f;
+        /// <summary>How much of a line of tip text a key's box is allowed to fill.</summary>
+        private const float KeyCapLineFraction = 0.78f;
+        /// <summary>Below this the lettering stops being readable, box or no box.</summary>
+        private const int MinKeyFontSize = 9;
         private const int TipFontSize = 21;
         private const int ButtonFontSize = 18;
 
@@ -84,6 +91,14 @@ namespace ClippyAssistant
         private RectTransform _buttonRow;
         /// <summary>Height of one line of tip text, measured from the real font.</summary>
         private float _lineHeight;
+        /// <summary>Reused boxes for the keys named in a tip; see LayoutKeyCaps.</summary>
+        private readonly List<Image> _keyCaps = new List<Image>();
+        /// <summary>Top of a capital letter, measured down from the top of its line.</summary>
+        private float _capitalTop;
+        /// <summary>The baseline, likewise. Together these bound every key name.</summary>
+        private float _capitalBottom;
+        /// <summary>Point size the key lettering is drawn at; see MeasureKeyCapMetrics.</summary>
+        private int _keyFontSize = TipFontSize;
 
         private RectTransform _window;
         private RectTransform _content;
@@ -349,6 +364,7 @@ namespace ClippyAssistant
                 // fraction the last wrapped row happened to need.
                 _bubbleText.text = "Ag";
                 _lineHeight = _bubbleText.preferredHeight;
+                MeasureKeyCapMetrics();
                 _bubbleText.text = string.Empty;
                 if (_lineHeight <= 1f)
                 {
@@ -484,6 +500,9 @@ namespace ClippyAssistant
             _bubbleText = null;
             _tail = null;
             _buttonRow = null;
+            // Children of the text, so they died with it; the list must not keep
+            // pointing at them or the next tip would lay out destroyed objects.
+            _keyCaps.Clear();
             BubbleVisible = false;
         }
 
@@ -588,7 +607,11 @@ namespace ClippyAssistant
                 return;
             }
 
-            _bubbleText.text = text;
+            // Bindings are resolved here, at display time, rather than when the tip
+            // was read: the player can rebind a key while the assistant is on screen.
+            KeyText built = KeyMarkup.Build(text, Keybinds.Describe,
+                                            SizeTag(_keyFontSize), "</size>");
+            _bubbleText.text = built.Text;
 
             // preferredWidth is what the text would take unwrapped, so a tip short
             // enough for one line gets a bubble that fits it instead of a wide,
@@ -618,8 +641,267 @@ namespace ClippyAssistant
             UIBuilder.SetSize(_buttonRow, IconButtonSize,
                               Mathf.Min(body, MaxColumnHeight));
 
+            LayoutKeyCaps(built.Caps);
             LayoutBubble();
             SetBubbleVisible(true);
+        }
+
+        /// <summary>
+        /// Draws a box around each key named in the tip, the way Besiege boxes the
+        /// key in a block's tooltip.
+        ///
+        /// The keys are ordinary characters in the ordinary text -- they wrap and
+        /// align with everything else -- and the box is laid on top afterwards. Where
+        /// to put it comes from the text generator, which is the same layout the
+        /// component itself renders from, so the box cannot drift away from its
+        /// letters. Anything unexpected (a run that wrapped across two lines, an
+        /// index past the end of a truncated string) is skipped rather than guessed
+        /// at: a missing box still reads correctly, a misplaced one does not.
+        /// </summary>
+        private void LayoutKeyCaps(List<KeyCap> caps)
+        {
+            int used = 0;
+            try
+            {
+                if (_bubbleText != null && caps != null && caps.Count > 0)
+                {
+                    used = DrawKeyCaps(caps);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not place key caps: " + e.Message);
+            }
+
+            for (int i = used; i < _keyCaps.Count; i++)
+            {
+                if (_keyCaps[i] != null)
+                {
+                    _keyCaps[i].gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private int DrawKeyCaps(List<KeyCap> caps)
+        {
+            RectTransform textRect = _bubbleText.rectTransform;
+
+            // Generate now, at the size just set. Waiting for Unity's own pass would
+            // mean reading last frame's layout for this frame's text.
+            TextGenerator gen = _bubbleText.cachedTextGenerator;
+            gen.Populate(_bubbleText.text,
+                         _bubbleText.GetGenerationSettings(textRect.rect.size));
+
+            IList<UICharInfo> chars = gen.characters;
+            IList<UILineInfo> lines = gen.lines;
+            float unit = _bubbleText.pixelsPerUnit;
+            if (unit <= 0f)
+            {
+                unit = 1f;
+            }
+
+            int used = 0;
+            for (int i = 0; i < caps.Count; i++)
+            {
+                KeyCap cap = caps[i];
+                int first = cap.Start;
+                int last = cap.Start + cap.Length - 1;
+                if (cap.Length <= 0 || last >= chars.Count)
+                {
+                    continue;
+                }
+
+                int line = LineOf(lines, first);
+                if (line < 0 || line != LineOf(lines, last))
+                {
+                    continue;               // the key wrapped; no single box fits it
+                }
+
+                float left = chars[first].cursorPos.x / unit;
+                float right = (chars[last].cursorPos.x + chars[last].charWidth) / unit;
+                float top = lines[line].topY / unit;
+
+                // Vertically the box spans the band a capital letter occupies, which
+                // was measured from this very font at build time. Key names are all
+                // capitals, so one band fits every one of them: the boxes come out
+                // the same height as each other, and each encloses its letters
+                // instead of clipping their tops and sitting on their feet.
+                float capTop = top - _capitalTop + KeyCapPaddingY;
+                float capBottom = top - _capitalBottom - KeyCapPaddingY;
+
+                float width = right - left + KeyCapPadding * 2f;
+                float height = capTop - capBottom;
+                float centreX = (left + right) * 0.5f;
+                float centreY = (capTop + capBottom) * 0.5f;
+
+                Image box = KeyCapAt(used, textRect);
+                used++;
+                if (box == null)
+                {
+                    continue;
+                }
+                RectTransform rect = box.rectTransform;
+                rect.anchorMin = rect.anchorMax = textRect.pivot;
+                rect.pivot = new Vector2(0.5f, 0.5f);
+                rect.anchoredPosition = new Vector2(centreX, centreY);
+                UIBuilder.SetSize(rect, width, height);
+                box.color = KeyCapColour();
+                box.gameObject.SetActive(true);
+            }
+            return used;
+        }
+
+        /// <summary>
+        /// Works out how big the key lettering has to be for its box to fit inside
+        /// one line of tip text, and where in the line that box then sits.
+        ///
+        /// A box around letters the same size as the prose is as tall as the line
+        /// itself, which is why keys on consecutive lines were touching. Rather than
+        /// pick a smaller size by eye, the size is solved for: measure what a capital
+        /// occupies, and scale it until the box -- letters plus its padding -- comes
+        /// to a set fraction of the line. That holds for any font Besiege ships and
+        /// any tip font size, instead of only for the one this was tuned against.
+        ///
+        /// The measurements come from the text generator's own vertices, which are
+        /// the glyph quads it is about to draw, so nothing here is a guess about
+        /// font proportions.
+        /// </summary>
+        private void MeasureKeyCapMetrics()
+        {
+            // Nominal proportions, in case the measurements below cannot run: most
+            // fonts put the cap height around three quarters of the line.
+            _capitalTop = _lineHeight * 0.08f;
+            _capitalBottom = _lineHeight * 0.80f;
+            _keyFontSize = Mathf.RoundToInt(TipFontSize * KeyCapLineFraction);
+
+            float top, bottom;
+            if (!MeasureBand("A", 0, out top, out bottom))
+            {
+                return;
+            }
+
+            // Solve for the size: the box wants to be KeyCapLineFraction of a line,
+            // and the padding is fixed, so the letters get whatever is left.
+            float fullBand = bottom - top;
+            float wanted = _lineHeight * KeyCapLineFraction - KeyCapPaddingY * 2f;
+            if (fullBand > 1f && wanted > 1f)
+            {
+                _keyFontSize = Mathf.Clamp(
+                    Mathf.RoundToInt(TipFontSize * wanted / fullBand),
+                    MinKeyFontSize, TipFontSize);
+            }
+
+            // Measure again at that size, on a line whose height is still set by
+            // full-size text -- which is the situation in a real tip, and is what
+            // decides where the smaller letters sit relative to the line's top.
+            float smallTop, smallBottom;
+            if (MeasureBand("A" + SizeTag(_keyFontSize) + "A</size>", 1,
+                            out smallTop, out smallBottom))
+            {
+                _capitalTop = smallTop;
+                _capitalBottom = smallBottom;
+            }
+            else
+            {
+                float scale = _keyFontSize / (float)TipFontSize;
+                _capitalTop = bottom - fullBand * scale;
+                _capitalBottom = bottom;
+            }
+        }
+
+        private static string SizeTag(int size)
+        {
+            return "<size=" + size.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                   ">";
+        }
+
+        /// <summary>
+        /// Where one glyph of <paramref name="sample"/> sits below the top of its
+        /// line, as the distance to the top of the letter and to its baseline.
+        /// </summary>
+        private bool MeasureBand(string sample, int glyph, out float top, out float bottom)
+        {
+            top = 0f;
+            bottom = 0f;
+            try
+            {
+                TextGenerator gen = _bubbleText.cachedTextGenerator;
+                gen.Populate(sample, _bubbleText.GetGenerationSettings(
+                                         new Vector2(MaxTextWidth, _lineHeight * 4f)));
+
+                IList<UIVertex> verts = gen.verts;
+                IList<UILineInfo> lines = gen.lines;
+                int at = glyph * 4;
+                if (verts.Count < at + 4 || lines.Count < 1)
+                {
+                    return false;
+                }
+
+                float unit = _bubbleText.pixelsPerUnit;
+                if (unit <= 0f)
+                {
+                    unit = 1f;
+                }
+
+                float highest = verts[at].position.y;
+                float lowest = verts[at].position.y;
+                for (int i = at + 1; i < at + 4; i++)
+                {
+                    highest = Mathf.Max(highest, verts[i].position.y);
+                    lowest = Mathf.Min(lowest, verts[i].position.y);
+                }
+
+                float lineTop = lines[0].topY / unit;
+                top = lineTop - highest / unit;
+                bottom = lineTop - lowest / unit;
+                return bottom > top;
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not measure the font's capitals (" + e.Message +
+                         "); key caps will use nominal proportions.");
+                return false;
+            }
+        }
+
+        /// <summary>Which generated line a character landed on, or -1.</summary>
+        private static int LineOf(IList<UILineInfo> lines, int character)
+        {
+            for (int i = lines.Count - 1; i >= 0; i--)
+            {
+                if (character >= lines[i].startCharIdx)
+                {
+                    return i;
+                }
+            }
+            return lines.Count > 0 ? 0 : -1;
+        }
+
+        /// <summary>A box from the pool, growing it if this tip has more keys than any before.</summary>
+        private Image KeyCapAt(int index, RectTransform parent)
+        {
+            while (_keyCaps.Count <= index)
+            {
+                Image made = new GameObject("KeyCap", typeof(RectTransform))
+                    .AddComponent<Image>();
+                made.rectTransform.SetParent(parent, false);
+                made.sprite = UIBuilder.KeyCapSprite();
+                made.type = Image.Type.Sliced;
+                made.raycastTarget = false;
+                // A spriteless Image is an opaque white rectangle, which would sit
+                // over the text rather than around it.
+                made.enabled = made.sprite != null;
+                _keyCaps.Add(made);
+            }
+            return _keyCaps[index];
+        }
+
+        /// <summary>Dimmer than the text, so the box frames the key without competing with it.</summary>
+        private Color KeyCapColour()
+        {
+            Color colour = _bubbleText != null ? _bubbleText.color : Color.white;
+            colour.a *= 0.7f;
+            return colour;
         }
 
         public void SetBubbleVisible(bool visible)

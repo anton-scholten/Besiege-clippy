@@ -44,6 +44,47 @@ done
     "$SRC_DIR/Json.cs" "$SRC_DIR/AnimationClip.cs" "$SRC_DIR/TipTopics.cs" \
     "$SRC_DIR/TipLibrary.cs" "$SRC_DIR/CharacterPack.cs" "$SRC_DIR/AgentPack.cs" \
     "$SRC_DIR/TextConfig.cs" "$SRC_DIR/Log.cs" \
-    "$REPO_DIR/tools/tests/AnimatorTests.cs" "$REPO_DIR/tools/tests/TopicTests.cs" >/dev/null
+    "$SRC_DIR/KeyMarkup.cs" \
+    "$REPO_DIR/tools/tests/AnimatorTests.cs" "$REPO_DIR/tools/tests/TopicTests.cs" \
+    "$REPO_DIR/tools/tests/KeyMarkupTests.cs" >/dev/null
 
 TARGET_ASM="$BUILD_DIR/tests.exe" "$BUILD_DIR/monohost"
+
+# Every [key:...] in a tip has to name a control the game actually has, or the
+# tip prints the name instead of a key. The game writes its whole scheme to
+# Controls.xml, so that file is the list to check against -- entry names in it
+# are the same ones ControlScheme exposes at runtime.
+CONTROLS="$DATA/Controls.xml"
+if [[ -f "$CONTROLS" ]] && command -v python3 >/dev/null 2>&1; then
+    python3 - "$CONTROLS" "$REPO_DIR/ClippyAssistant/Tips" <<'PY'
+import glob, os, re, sys, xml.etree.ElementTree as ET
+
+controls, tips = sys.argv[1], sys.argv[2]
+known = set()
+for category in ET.parse(controls).getroot():
+    for entry in category.findall('ControlEntry'):
+        known.add((category.tag + '/' + entry.get('Name')).lower())
+
+bad = []
+used = 0
+for path in sorted(glob.glob(os.path.join(tips, '*.txt'))):
+    for number, line in enumerate(open(path), 1):
+        if line.lstrip().startswith('#'):
+            continue
+        for match in re.finditer(r'\[keys?:([^\]]+)\]', line):
+            name = match.group(1).strip()
+            used += 1
+            if name.lower().startswith('mod/'):
+                continue          # the mod's own keys, declared in Mod.xml
+            if name.lower() not in known:
+                bad.append('%s:%d  %s' % (os.path.basename(path), number, name))
+
+print()
+print('Tip keybindings')
+for problem in bad:
+    print('  FAIL  ' + problem + ' is not a control Besiege has')
+if not bad:
+    print('  PASS  all %d key references resolve' % used)
+sys.exit(1 if bad else 0)
+PY
+fi

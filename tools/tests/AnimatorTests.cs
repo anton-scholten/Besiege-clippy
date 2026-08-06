@@ -95,6 +95,9 @@ public class AnimTest {
         Console.WriteLine();
         fails += TopicTests.Run();
 
+        Console.WriteLine();
+        fails += KeyMarkupTests.Run();
+
         Console.WriteLine(fails == 0 ? "\nALL PASS" : "\n" + fails + " FAILURE(S)");
         Environment.Exit(fails == 0 ? 0 : 1);
     }

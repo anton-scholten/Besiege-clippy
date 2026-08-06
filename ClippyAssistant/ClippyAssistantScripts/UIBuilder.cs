@@ -218,6 +218,68 @@ namespace ClippyAssistant
             }
         }
 
+        private static Sprite _keyCap;
+
+        /// <summary>
+        /// The rounded outline Besiege draws around a key in its block tooltips --
+        /// "[F] TO FLIP DIRECTION". Drawn here rather than shipped as art: it is one
+        /// rounded rectangle, it has to 9-slice cleanly at any cap width, and a
+        /// generated texture cannot go missing from a character pack.
+        /// </summary>
+        public static Sprite KeyCapSprite()
+        {
+            if (_keyCap != null)
+            {
+                return _keyCap;
+            }
+
+            const int size = 24;
+            const float radius = 4f;       // subtle, like the game's own key prompt
+            const float line = 2f;
+            const int border = 6;          // > radius + line, so the corners survive slicing
+
+            try
+            {
+                Texture2D tex = new Texture2D(size, size, TextureFormat.ARGB32, false);
+                tex.name = "KeyCap";
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+
+                float half = size * 0.5f;
+                Color32[] pixels = new Color32[size * size];
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        // Signed distance to a rounded rectangle: negative inside,
+                        // positive outside, so the outline is the band around zero.
+                        float px = Mathf.Abs(x + 0.5f - half) - (half - radius);
+                        float py = Mathf.Abs(y + 0.5f - half) - (half - radius);
+                        float outside = Mathf.Sqrt(Mathf.Max(px, 0f) * Mathf.Max(px, 0f) +
+                                                   Mathf.Max(py, 0f) * Mathf.Max(py, 0f));
+                        float inside = Mathf.Min(Mathf.Max(px, py), 0f);
+                        float distance = outside + inside - radius;
+
+                        // The half-pixel is the antialiasing: alpha falls off over one
+                        // pixel either side of the line rather than stepping.
+                        float alpha = Mathf.Clamp01(line * 0.5f - Mathf.Abs(distance) + 0.5f);
+                        pixels[y * size + x] =
+                            new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                    }
+                }
+                tex.SetPixels32(pixels);
+                tex.Apply();
+
+                _keyCap = CreateSlicedSprite(tex, border);
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not draw the key cap sprite: " + e.Message);
+                _keyCap = null;
+            }
+            return _keyCap;
+        }
+
         public static Sprite CreateSprite(Texture2D texture)
         {
             if (texture == null)

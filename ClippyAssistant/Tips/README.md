@@ -9,7 +9,7 @@ the assistant's options panel — no rebuild, no restart.
 @mood = idea                     default mood for the lines below
 @topics = fire                   default topics for the lines below
 
-Space starts and stops the simulation.
+[key:General/Simulation] starts and stops the simulation.
 alert | Brace it before you add more blocks.
 +fire | Burning blocks keep burning until they are destroyed.
 alert+fire | Your machine is on fire.
@@ -21,6 +21,35 @@ alert+fire | Your machine is on fire.
 - `\n` in the text becomes a line break.
 - A `|` in ordinary prose is left alone: the part before it is only treated as a
   prefix when it really parses as moods and topics.
+
+## Keys
+
+Never write a key by hand. `[key:Category/Entry]` is replaced with whatever is
+**actually bound** at the moment the tip is shown, and drawn in a box like the
+one Besiege puts around a key in a block's tooltip.
+
+```
+Hold [key:Building/Rotate] to rotate a block, [key:Building/Flip] to flip it.
+[keys:Building/DeleteBlock] removes the block under the cursor.
+Press [key:mod/toggle-assistant] to send me away.
+```
+
+- `[key:…]` — the first binding. `Ctrl+Z` renders as two boxes joined by a `+`.
+- `[keys:…]` — every alternative, e.g. `Del / X`.
+- `mod/<name>` — a key belonging to a mod, including this one's own
+  `toggle-assistant` and `assistant-next-tip`.
+- The category may be left off (`[key:Flip]`); categories are searched in the
+  order General, Building, AdvancedBuilding, Blocks, LevelEditor. Spell it out
+  when a name appears in more than one — `Rotate` is in three.
+
+Categories and entry names are exactly the ones in Besiege's own
+`Besiege_Data/Controls.xml`, which is the file the controls screen writes. Open
+it to find the name of anything not listed here. `tools/run-tests.sh` checks
+every reference in these files against it, so a name that does not exist is
+caught before you see it in game.
+
+A binding the player has cleared prints *unbound*, and one that cannot be
+resolved at all prints its own name — both are visible rather than silent.
 
 ## Idle pools
 

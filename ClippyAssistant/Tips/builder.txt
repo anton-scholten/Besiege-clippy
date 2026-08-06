@@ -1,22 +1,23 @@
 # Tips shown while building a machine (in a level, not simulating).
-# Key references are Besiege's defaults; if you have rebound anything, the game's
-# controls screen wins and these will be slightly off.
+# Keys are written as [key:Category/Entry] and are looked up in Besiege's own
+# controls at the moment the tip is shown, so rebinding a key rewrites the tip.
+# See README.md in this folder.
 
 @mood = idea
 
 greet | It looks like you're building a siege engine.\nWould you like help with that?
-Space starts and stops the simulation. It is also the fastest way to find out what you built wrong.
-Hold R over a block to rotate it, F to flip it. Both work on the ghost before you place it too.
-Delete or X removes the block under the cursor. Ctrl+Z undoes it when you regret that.
-Ctrl+MMB picks the block under the cursor, so you can keep building with the same part.
-Ctrl+C copies a block's settings, Ctrl+V pastes them onto another. Great for matching wheel speeds.
-Ctrl+F finds a block in the palette by name when you cannot remember which tab it lives in.
+[key:General/Simulation] starts and stops the simulation. It is also the fastest way to find out what you built wrong.
+Hold [key:Building/Rotate] over a block to rotate it, [key:Building/Flip] to flip it. Both work on the ghost before you place it too.
+[keys:Building/DeleteBlock] removes the block under the cursor. [key:Building/Undo] undoes it when you regret that.
+[key:Building/PickBlock] picks the block under the cursor, so you can keep building with the same part.
+[key:Building/CopyInformation] copies a block's settings, [key:Building/PasteInformation] pastes them onto another. Great for matching wheel speeds.
+[key:Building/FindBlock] finds a block in the palette by name when you cannot remember which tab it lives in.
 think | Braces are drawn between two points by clicking and dragging. They are the cheapest way to stop a machine folding in half.
 alert | If your machine wobbles apart, add braces before adding more blocks. Stiffness beats mass.
 The PIN BLOCK freezes blocks in place. Handy for anchoring a build while you work on the other end.
 Every block has a settings panel. Click it in the builder to change keys, speed, strength and direction.
 think | POWERED WHEELS drive; plain WHEELS just roll. A machine that only has powered wheels will fight itself on turns.
-STEERING HINGES turn with the left and right arrow keys by default. Hinges alone do nothing without a driver.
+STEERING HINGES turn with [keys:Blocks/Steering] by default. Hinges alone do nothing without a driver.
 A DECOUPLER splits your machine in two mid-simulation. It is how you build a projectile that leaves the launcher.
 The GRABBER latches onto anything it touches. It is a winch, a hook and a bad idea, all at once.
 SPRINGS pull, CONTRACTABLE SPRINGS pull on command, and both are drawn by dragging like braces.
@@ -25,13 +26,13 @@ FLAME THROWERS burn for ten seconds and then they are done. Time them, do not ho
 The REPEATING CROSSBOW carries 30 bolts. The CANNON gets one shot, so aim it properly.
 Balance flying machines around their centre of mass. FLYING BLOCKS all pushing one end will just spin you.
 BALLASTS add weight where you need it. A nose-heavy plane flies better than a tail-heavy one.
-Tab hides the whole interface. Useful for screenshots, alarming if you forget you pressed it.
-F1 resets the camera when you have orbited yourself into the ground.
-Hold LeftAlt to snap the camera to fixed angles while orbiting.
-F2 shows extended block info while you build.
+[key:General/ToggleUI] hides the whole interface. Useful for screenshots, alarming if you forget you pressed it.
+[key:General/ResetCamera] resets the camera when you have orbited yourself into the ground.
+Hold [key:General/SnapCamera] to snap the camera to fixed angles while orbiting.
+[key:General/ExtendedInfo] shows extended block info while you build.
 think | Advanced Building (in Options) unlocks free placement, scaling, mirroring and multi-select. It changes everything.
-With Advanced Building on: 1 translate, 2 rotate, 3 scale, 4 mirror, 5 modify. Hold Ctrl to toggle the grid.
-With Advanced Building on: Ctrl+A selects all, Ctrl+I inverts the selection, Ctrl+D duplicates it.
+With Advanced Building on: 1 translate, 2 rotate, 3 scale, 4 mirror, 5 modify. Hold [key:AdvancedBuilding/ToggleGrid] to toggle the grid.
+With Advanced Building on: [key:AdvancedBuilding/SelectAll] selects all, [key:AdvancedBuilding/SelectInverse] inverts the selection, [key:AdvancedBuilding/Duplicate] duplicates it.
 alert | Block count costs you frames, not points. A machine that lags is a machine that will lose a race.
 Symmetry is your friend. Mirror the left half rather than eyeballing the right one.
 talk | Save often. The game keeps one machine per level, and "one" includes the broken one.

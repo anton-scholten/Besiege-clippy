@@ -102,9 +102,16 @@ being loaded or saved, the first block placed in a level, players joining in
 multiplayer. Each event is rate-limited to once every 30 seconds so it can't nag.
 
 Every pool is a shuffle bag: you'll see all of it before anything repeats. The
-content is written against Besiege's actual default keybindings and block names
-(pulled from the game's `Controls.xml` and its English localisation file), so the
-advice is accurate rather than generic.
+content is written against Besiege's actual block names, pulled from the game's
+English localisation file, so the advice is accurate rather than generic.
+
+**Keys are read from your controls, not hardcoded.** A tip writes
+`[key:Building/Flip]`, and the assistant asks Besiege what is bound to it at the
+moment it speaks — rebind flip to `G` and the tip says `G`. Each key is drawn in
+a box, the way Besiege boxes the key in a block's tooltip. Bindings you've
+cleared are reported as *unbound* rather than quoted from the defaults, and mod
+keys work the same way, including this mod's own. See
+[ClippyAssistant/Tips/README.md](ClippyAssistant/Tips/README.md) for the syntax.
 
 **Tips follow what you're doing.** Things that happen raise a *topic*, and a tip
 matching a live topic usually jumps the queue — place a flamethrower and the next

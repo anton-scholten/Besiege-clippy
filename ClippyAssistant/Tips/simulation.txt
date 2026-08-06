@@ -1,30 +1,31 @@
 # Tips shown while the simulation is running.
-# These lean on default block keybindings, which each block's settings panel can
-# override per block.
+# Block keys are written as [key:Blocks/Entry] and are read from Besiege's own
+# controls when the tip is shown. They are the game-wide defaults for that block
+# type; any single block's settings panel can override its own key.
 
 @mood = talk
 
 greet | It looks like you're launching something.\nWould you like help with that?
-Space stops the simulation and puts every block back where it started.
-Up and down arrows drive POWERED WHEELS and COGS. Left and right steer.
-C fires CANNONS, CROSSBOWS and BOLTERS by default.
-V releases DECOUPLERS, HARPOONS and PARACHUTES.
-Y runs FLAME THROWERS, BOOSTERS, WATER CANNONS, VACUUMS and DRILLS.
-H extends PISTONS. L releases SPRINGS. N and M wind and unwind ROPES.
-X closes the GRABBER's jaw. K throws GRENADES. T fires ROCKETS.
-O toggles FLYING BLOCKS, U and J inflate and deflate BALLOONS.
-P activates PIN BLOCKS mid-flight, freezing whatever they are attached to.
-F switches to a CAMERA BLOCK's view if your machine carries one.
+[key:General/Simulation] stops the simulation and puts every block back where it started.
+[keys:Blocks/Wheels] drive POWERED WHEELS and COGS. [keys:Blocks/Steering] steer.
+[key:Blocks/Cannons] fires CANNONS, CROSSBOWS and BOLTERS by default.
+[key:Blocks/Detach] releases DECOUPLERS, HARPOONS and PARACHUTES.
+[key:Blocks/Flamethrower] runs FLAME THROWERS, BOOSTERS, WATER CANNONS, VACUUMS and DRILLS.
+[key:Blocks/Piston] extends PISTONS. [key:Blocks/Spring] releases SPRINGS. [keys:Blocks/Rope] wind and unwind ROPES.
+[key:Blocks/Jaw] closes the GRABBER's jaw. [key:Blocks/Grenade] throws GRENADES. [key:Blocks/Rocket] fires ROCKETS.
+[key:Blocks/FlyingBlock] toggles FLYING BLOCKS, [keys:Blocks/Balloon] inflate and deflate BALLOONS.
+[key:Blocks/Pin] activates PIN BLOCKS mid-flight, freezing whatever they are attached to.
+[key:Blocks/Camera] switches to a CAMERA BLOCK's view if your machine carries one.
 think | If a block does nothing when you press its key, check its settings panel. Every key is per-block.
 alert | Blocks break under load. If an arm snaps at the same joint every run, brace that joint.
 Water slows everything and floats wood. Metal sinks, so build boats out of the light stuff.
 think | Cannons recoil. A cannon bolted to a light machine mostly launches the machine.
-The camera keeps orbiting during the simulation. WASD moves it, right-drag rotates it.
+The camera keeps orbiting during the simulation. [keys:General/MoveCamera] move it, [key:General/RotateCamera] rotates it.
 Watch where your machine fails, not where it lands. The first thing to break is the thing to fix.
 Fire spreads between wooden blocks, including yours. Keep torches away from your own frame.
 think | Momentum is stored work. A short run-up beats a bigger engine surprisingly often.
-Tab hides the interface if you want a clean view of the carnage.
-F12 grabs a screenshot without stopping the run.
+[key:General/ToggleUI] hides the interface if you want a clean view of the carnage.
+[key:General/Screenshot] grabs a screenshot without stopping the run.
 alert | Falling from a great height destroys blocks. Parachutes and springs both count as landing gear.
 
 # Tagged tips. These are ordinary simulation tips, but the tags let them be
