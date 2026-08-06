@@ -107,6 +107,13 @@ namespace ClippyAssistant
         private float _capitalBottom;
         /// <summary>Point size the key lettering is drawn at; see MeasureKeyCapMetrics.</summary>
         private int _keyFontSize = TipFontSize;
+        /// <summary>The same two distances for a key's own smaller lettering.</summary>
+        private float _keyCapTop;
+        private float _keyCapBottom;
+        /// <summary>Whether keys are drawn as labels rather than left in the flow.</summary>
+        private bool _keyLabelsUsable;
+        /// <summary>Reused labels holding the key letters themselves.</summary>
+        private readonly List<Text> _keyLabels = new List<Text>();
 
         private RectTransform _window;
         private RectTransform _content;
@@ -511,6 +518,7 @@ namespace ClippyAssistant
             // Children of the text, so they died with it; the list must not keep
             // pointing at them or the next tip would lay out destroyed objects.
             _keyCaps.Clear();
+            _keyLabels.Clear();
             BubbleVisible = false;
         }
 
@@ -687,6 +695,13 @@ namespace ClippyAssistant
                     _keyCaps[i].gameObject.SetActive(false);
                 }
             }
+            for (int i = used; i < _keyLabels.Count; i++)
+            {
+                if (_keyLabels[i] != null)
+                {
+                    _keyLabels[i].gameObject.SetActive(false);
+                }
+            }
         }
 
         private int DrawKeyCaps(List<KeyCap> caps)
@@ -728,21 +743,18 @@ namespace ClippyAssistant
                 float right = (chars[last].cursorPos.x + chars[last].charWidth) / unit;
                 float top = lines[line].topY / unit;
 
-                // Vertically the box spans the band a capital letter occupies, which
-                // was measured from this very font at build time. Key names are all
-                // capitals, so one band fits every one of them: the boxes come out
-                // the same height as each other, and each encloses its letters
-                // instead of clipping their tops and sitting on their feet.
-                float capTop = top - _capitalTop + KeyCapPaddingY;
-                float capBottom = top - _capitalBottom - KeyCapPaddingY;
-
+                // The box is as tall as the key's own capitals plus its padding, and
+                // is centred on the band the *surrounding* capitals occupy. Those are
+                // two different measurements on purpose: the first keeps the box
+                // clear of the line below, the second is what makes a key look level
+                // with the sentence it sits in rather than sunk into it.
+                float keyBand = _keyCapBottom - _keyCapTop;
                 float width = right - left + KeyCapPadding * 2f;
-                float height = capTop - capBottom;
+                float height = keyBand + KeyCapPaddingY * 2f;
                 float centreX = (left + right) * 0.5f;
-                float centreY = (capTop + capBottom) * 0.5f;
+                float centreY = top - (_capitalTop + _capitalBottom) * 0.5f;
 
                 Image box = KeyCapAt(used, textRect);
-                used++;
                 if (box == null)
                 {
                     continue;
@@ -754,8 +766,49 @@ namespace ClippyAssistant
                 UIBuilder.SetSize(rect, width, height);
                 box.color = KeyCapColour();
                 box.gameObject.SetActive(true);
+
+                PlaceKeyLabel(used, textRect, _bubbleText.text.Substring(first, cap.Length),
+                              centreX, centreY + keyBand * 0.5f + _keyCapTop, width);
+                used++;
             }
             return used;
+        }
+
+        /// <summary>
+        /// Draws the key's letters inside its box.
+        ///
+        /// They are drawn rather than left in the flow because the flow puts them on
+        /// the sentence's baseline, and a smaller letter on a shared baseline sits
+        /// low -- which is exactly what it looked like. Rich text can change their
+        /// size but cannot lift them: legacy Unity has no vertical offset tag. So the
+        /// letters stay in the text, invisible, purely to reserve the right width,
+        /// and a label is placed over them where they ought to be.
+        /// </summary>
+        private void PlaceKeyLabel(int index, RectTransform parent, string key,
+                                   float centreX, float lineTop, float width)
+        {
+            if (!_keyLabelsUsable)
+            {
+                return;                        // the letters were left visible in flow
+            }
+
+            Text label = KeyLabelAt(index, parent);
+            if (label == null)
+            {
+                return;
+            }
+            label.text = key;
+            label.color = _bubbleText.color;
+            label.fontSize = _keyFontSize;
+
+            // Positioned by its own line top, since that is what the measurement
+            // above is in terms of, with the rect left tall enough not to clip.
+            RectTransform rect = label.rectTransform;
+            rect.anchorMin = rect.anchorMax = parent.pivot;
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(centreX, lineTop);
+            UIBuilder.SetSize(rect, width, _lineHeight * 2f);
+            label.gameObject.SetActive(true);
         }
 
         /// <summary>
@@ -798,21 +851,29 @@ namespace ClippyAssistant
                     MinKeyFontSize, TipFontSize);
             }
 
-            // Measure again at that size, on a line whose height is still set by
-            // full-size text -- which is the situation in a real tip, and is what
-            // decides where the smaller letters sit relative to the line's top.
-            float smallTop, smallBottom;
-            if (MeasureBand("A" + SizeTag(_keyFontSize) + "A</size>", 1,
-                            out smallTop, out smallBottom))
+            _capitalTop = top;
+            _capitalBottom = bottom;
+
+            // And the same band for a key's own lettering. Measured with the
+            // component actually set to the smaller size rather than with a size tag,
+            // so the line being measured is the same shape as the label that will be
+            // drawn -- a tagged glyph sits on a line whose height is not necessarily
+            // its own, and that difference is the whole point of this measurement.
+            float keyTop, keyBottom;
+            int wasSize = _bubbleText.fontSize;
+            _bubbleText.fontSize = _keyFontSize;
+            bool measured = MeasureBand("A", 0, out keyTop, out keyBottom);
+            _bubbleText.fontSize = wasSize;
+            if (measured)
             {
-                _capitalTop = smallTop;
-                _capitalBottom = smallBottom;
+                _keyCapTop = keyTop;
+                _keyCapBottom = keyBottom;
             }
             else
             {
                 float scale = _keyFontSize / (float)TipFontSize;
-                _capitalTop = bottom - fullBand * scale;
-                _capitalBottom = bottom;
+                _keyCapTop = top * scale;
+                _keyCapBottom = bottom * scale;
             }
         }
 
@@ -823,9 +884,15 @@ namespace ClippyAssistant
         /// </summary>
         private TipStyle TipStyling()
         {
+            // The letters in the flow are made transparent when their labels are
+            // going to be drawn over them: they are there to reserve the space, and
+            // drawing both would print each key twice, slightly apart. If a label
+            // cannot be made, they stay visible and merely sit a little low.
+            _keyLabelsUsable = _bubbleText != null && _bubbleText.font != null;
+
             TipStyle style = new TipStyle();
-            style.KeyOpen = SizeTag(_keyFontSize);
-            style.KeyClose = "</size>";
+            style.KeyOpen = SizeTag(_keyFontSize) + (_keyLabelsUsable ? "<color=#00000000>" : "");
+            style.KeyClose = (_keyLabelsUsable ? "</color>" : "") + "</size>";
             style.TermOpen = "<color=#" + TermColour + ">";
             style.TermClose = "</color>";
             return style;
@@ -897,6 +964,26 @@ namespace ClippyAssistant
                 }
             }
             return lines.Count > 0 ? 0 : -1;
+        }
+
+        /// <summary>A label from the pool, matching the boxes one for one.</summary>
+        private Text KeyLabelAt(int index, RectTransform parent)
+        {
+            while (_keyLabels.Count <= index)
+            {
+                Text made = new GameObject("KeyLabel", typeof(RectTransform))
+                    .AddComponent<Text>();
+                made.rectTransform.SetParent(parent, false);
+                made.font = _bubbleText.font;
+                made.fontSize = _keyFontSize;
+                made.fontStyle = _bubbleText.fontStyle;
+                made.alignment = TextAnchor.UpperCenter;
+                made.horizontalOverflow = HorizontalWrapMode.Overflow;
+                made.verticalOverflow = VerticalWrapMode.Overflow;
+                made.raycastTarget = false;
+                _keyLabels.Add(made);
+            }
+            return _keyLabels[index];
         }
 
         /// <summary>A box from the pool, growing it if this tip has more keys than any before.</summary>
