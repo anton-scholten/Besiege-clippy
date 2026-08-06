@@ -24,11 +24,17 @@ namespace ClippyAssistant
         // Layout constants, in canvas reference pixels (1920x1080).
         private const float BubbleWidth = 430f;
         private const float BubblePadding = 22f;
-        private const float ButtonRowHeight = 38f;
-        private const float ButtonGap = 10f;
+        private const float IconButtonSize = 40f;
+        private const float IconButtonGap = 8f;
+        /// <summary>Height of the icon column, which sets the bubble's minimum height.</summary>
+        private const float IconColumnHeight = IconButtonSize * 3f + IconButtonGap * 2f;
         private const float TailSize = 26f;
         private const int TipFontSize = 21;
         private const int ButtonFontSize = 18;
+
+        /// <summary>Width left for the tip text once the icon column is deducted.</summary>
+        private const float TextWidth =
+            BubbleWidth - BubblePadding * 2f - IconButtonSize - IconButtonGap;
 
         private const float WindowWidth = 470f;
         private const float WindowPadding = 16f;
@@ -325,45 +331,86 @@ namespace ClippyAssistant
                 rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
                 rect.pivot = new Vector2(0f, 1f);
                 rect.anchoredPosition = new Vector2(BubblePadding, -BubblePadding);
-                UIBuilder.SetSize(rect, BubbleWidth - BubblePadding * 2f, 40f);
+                UIBuilder.SetSize(rect, TextWidth, 40f);
             }
 
+            // Three icon buttons stacked down the bubble's right edge, top to
+            // bottom: options, next tip, dismiss.
             _buttonRow = UIBuilder.CreateRect("Buttons", _bubble);
-            _buttonRow.anchorMin = new Vector2(0f, 0f);
-            _buttonRow.anchorMax = new Vector2(1f, 0f);
-            _buttonRow.pivot = new Vector2(0.5f, 0f);
-            _buttonRow.offsetMin = new Vector2(BubblePadding, BubblePadding * 0.65f);
-            _buttonRow.offsetMax = new Vector2(-BubblePadding, BubblePadding * 0.65f + ButtonRowHeight);
+            _buttonRow.anchorMin = new Vector2(1f, 1f);
+            _buttonRow.anchorMax = new Vector2(1f, 1f);
+            _buttonRow.pivot = new Vector2(1f, 1f);
+            _buttonRow.anchoredPosition = new Vector2(-BubblePadding * 0.5f, -BubblePadding * 0.5f);
+            UIBuilder.SetSize(_buttonRow, IconButtonSize,
+                              IconButtonSize * 3f + IconButtonGap * 2f);
 
-            BuildBubbleButton("Options", 0f, 0.32f, delegate
+            BuildBubbleButton("Options", _pack.IconOptions, 0, delegate
             {
                 if (OptionsClicked != null) { OptionsClicked(); }
             });
-            BuildBubbleButton("Next tip", 0.36f, 0.68f, delegate
+            BuildBubbleButton("Next tip", _pack.IconNext, 1, delegate
             {
                 if (NextTipClicked != null) { NextTipClicked(); }
             });
-            BuildBubbleButton("Got it", 0.72f, 1f, delegate
+            BuildBubbleButton("Got it", _pack.IconDone, 2, delegate
             {
                 if (DismissClicked != null) { DismissClicked(); }
             });
         }
 
-        private void BuildBubbleButton(string label, float minX, float maxX, Action onClick)
+        /// <summary>
+        /// One icon button at <paramref name="slot"/> down the column.
+        ///
+        /// Falls back to UIFactory's text button if the pack has no icon for it, so
+        /// a pack missing its art still gets a usable control rather than an
+        /// invisible one.
+        /// </summary>
+        private void BuildBubbleButton(string label, Texture2D icon, int slot, Action onClick)
         {
-            GameObject button = UIF.Spawn(UIF.ButtonPrefab, _buttonRow);
+            bool hasIcon = icon != null;
+            GameObject button = UIF.Spawn(
+                hasIcon ? UIF.IconButtonPrefab : UIF.ButtonPrefab, _buttonRow);
             if (button == null)
             {
                 return;
             }
             button.name = label;
-            UIF.Caption(button, BesiegeSkin.Caption(label), ButtonFontSize, TextAnchor.MiddleCenter);
+
+            if (hasIcon)
+            {
+                Image image = null;
+                Transform child = button.transform.FindChild("Icon");
+                if (child != null)
+                {
+                    image = child.GetComponent<Image>();
+                }
+                if (image == null)
+                {
+                    image = button.GetComponentInChildren<Image>(true);
+                }
+                if (image != null)
+                {
+                    image.sprite = UIBuilder.CreateSprite(icon);
+                    // Match the tip text rather than the pack's own text colour:
+                    // the bubble is UIFactory's dark panel, and a pack's colour was
+                    // chosen for its own light bubble art, so it would be invisible.
+                    image.color = _bubbleText != null ? _bubbleText.color : Color.white;
+                    image.preserveAspect = true;
+                }
+            }
+            else
+            {
+                UIF.Caption(button, BesiegeSkin.Caption(label), ButtonFontSize,
+                            TextAnchor.MiddleCenter);
+            }
+
             UIF.OnClick(button, onClick);
 
             RectTransform rect = UIF.Rect(button);
-            UIF.Span(rect, minX, maxX);
-            rect.offsetMin = new Vector2(ButtonGap * 0.5f, 0f);
-            rect.offsetMax = new Vector2(-ButtonGap * 0.5f, 0f);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -slot * (IconButtonSize + IconButtonGap));
+            UIBuilder.SetSize(rect, IconButtonSize, IconButtonSize);
         }
 
         /// <summary>Tears down everything, including the options window.</summary>
@@ -504,13 +551,14 @@ namespace ClippyAssistant
 
             _bubbleText.text = text;
 
-            float textWidth = BubbleWidth - BubblePadding * 2f;
-            UIBuilder.SetSize(_bubbleText.rectTransform, textWidth, 40f);
+            // Measure at the final width, then size the bubble to the taller of the
+            // text and the icon column beside it.
+            UIBuilder.SetSize(_bubbleText.rectTransform, TextWidth, 40f);
             float textHeight = Mathf.Max(28f, _bubbleText.preferredHeight);
-            UIBuilder.SetSize(_bubbleText.rectTransform, textWidth, textHeight);
+            UIBuilder.SetSize(_bubbleText.rectTransform, TextWidth, textHeight);
 
-            float height = BubblePadding * 2f + textHeight + ButtonRowHeight + BubblePadding * 0.65f;
-            UIBuilder.SetSize(_bubble, BubbleWidth, height);
+            float body = Mathf.Max(textHeight, IconColumnHeight);
+            UIBuilder.SetSize(_bubble, BubbleWidth, BubblePadding * 2f + body);
 
             LayoutBubble();
             SetBubbleVisible(true);

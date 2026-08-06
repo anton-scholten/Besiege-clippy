@@ -20,6 +20,9 @@ button = button.png
 button_hover = button_hover.png
 button_border = 10
 panel = panel.png
+icon_options = icon_options.png
+icon_next = icon_next.png
+icon_done = icon_done.png
 panel_border = 10
 preview = preview.png
 

@@ -477,6 +477,68 @@ def write_ui():
     rounded_panel((32, 32), 8, (255, 255, 255, 255), (198, 203, 212, 255), 1.5).save(
         os.path.join(PACK_DIR, "panel.png"))
 
+    write_bubble_icons()
+
+
+def write_bubble_icons():
+    """The three icon buttons down the right edge of the speech bubble.
+
+    Drawn in flat white on transparent so the mod can tint them to whatever the
+    pack's text colour is. Every pack uses these -- a downloaded clippy.js agent
+    ships no interface art of its own -- so they come from here via the usual
+    skin fallback.
+    """
+    size, ss = 48, 4
+    n = size * ss
+
+    def new():
+        img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+        return img, ImageDraw.Draw(img)
+
+    def save(img, name):
+        img.resize((size, size), Image.LANCZOS).save(os.path.join(PACK_DIR, name))
+
+    white = (255, 255, 255, 255)
+
+    # Cog: a ring with square teeth around it, and a hole in the middle.
+    img, d = new()
+    cx = cy = n / 2.0
+    outer, inner, hole = n * 0.30, n * 0.19, n * 0.10
+    teeth, tw, th = 8, n * 0.085, n * 0.11
+    for i in range(teeth):
+        a = math.radians(i * 360.0 / teeth)
+        ca, sa = math.cos(a), math.sin(a)
+        r0, r1 = outer - n * 0.02, outer + th
+        # A tooth as a quad, so it stays square-ended rather than wedge-shaped.
+        pts = []
+        for r, w in ((r0, tw), (r1, tw * 0.8)):
+            for s in (-1, 1):
+                pts.append((cx + ca * r - sa * w * s, cy + sa * r + ca * w * s))
+        d.polygon([pts[0], pts[1], pts[3], pts[2]], fill=white)
+    d.ellipse([cx - outer, cy - outer, cx + outer, cy + outer], fill=white)
+    d.ellipse([cx - hole, cy - hole, cx + hole, cy + hole], fill=(0, 0, 0, 0))
+    # Thin the ring so the cog reads as a cog and not a disc.
+    d.ellipse([cx - inner, cy - inner, cx + inner, cy + inner], fill=(0, 0, 0, 0))
+    d.ellipse([cx - hole, cy - hole, cx + hole, cy + hole], fill=white)
+    save(img, "icon_options.png")
+
+    # Right-pointing chevron for "next tip".
+    img, d = new()
+    w = n * 0.10
+    d.line([(n * 0.38, n * 0.26), (n * 0.64, n * 0.50), (n * 0.38, n * 0.74)],
+           fill=white, width=int(w), joint="curve")
+    for p in ((n * 0.38, n * 0.26), (n * 0.64, n * 0.50), (n * 0.38, n * 0.74)):
+        d.ellipse([p[0] - w / 2, p[1] - w / 2, p[0] + w / 2, p[1] + w / 2], fill=white)
+    save(img, "icon_next.png")
+
+    # Checkmark for "got it".
+    img, d = new()
+    pts = [(n * 0.26, n * 0.52), (n * 0.44, n * 0.70), (n * 0.75, n * 0.31)]
+    d.line(pts, fill=white, width=int(w), joint="curve")
+    for p in pts:
+        d.ellipse([p[0] - w / 2, p[1] - w / 2, p[0] + w / 2, p[1] + w / 2], fill=white)
+    save(img, "icon_done.png")
+
 
 def write_icons():
     """Mod list icon / workshop thumbnail / pack preview."""
@@ -527,6 +589,9 @@ def write_character_manifest(sheets):
         "button_hover = button_hover.png",
         "button_border = 10",
         "panel = panel.png",
+        "icon_options = icon_options.png",
+        "icon_next = icon_next.png",
+        "icon_done = icon_done.png",
         "panel_border = 10",
         "preview = preview.png",
         "",

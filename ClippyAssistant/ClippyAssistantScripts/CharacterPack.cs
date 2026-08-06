@@ -80,6 +80,13 @@ namespace ClippyAssistant
         public int ButtonBorder = 10;
         public Texture2D Panel;
         public int PanelBorder = 10;
+
+        // The bubble's three icon buttons. Every pack uses these, including
+        // downloaded agents that ship no interface art, so they come from the
+        // fallback pack when a folder has none of its own.
+        public Texture2D IconOptions;
+        public Texture2D IconNext;
+        public Texture2D IconDone;
         public Texture2D Preview;
 
         public Color TextColour = new Color32(34, 38, 46, 255);
@@ -300,6 +307,9 @@ namespace ClippyAssistant
             Button = LoadSkinTexture(dir, fallbackDir, useFallback, "button.png");
             ButtonHover = LoadSkinTexture(dir, fallbackDir, useFallback, "button_hover.png");
             Panel = LoadSkinTexture(dir, fallbackDir, useFallback, "panel.png");
+            IconOptions = LoadSkinTexture(dir, fallbackDir, useFallback, "icon_options.png");
+            IconNext = LoadSkinTexture(dir, fallbackDir, useFallback, "icon_next.png");
+            IconDone = LoadSkinTexture(dir, fallbackDir, useFallback, "icon_done.png");
             Preview = LoadTexture(dir, "preview.png");
         }
 

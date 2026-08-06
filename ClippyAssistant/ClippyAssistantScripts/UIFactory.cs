@@ -28,6 +28,8 @@ namespace ClippyAssistant
         public const string WindowPrefab = "Window";
         public const string TextPrefab = "Text";
         public const string ButtonPrefab = "Text Button";
+        /// <summary>Button whose whole face is an icon; its child is named "Icon".</summary>
+        public const string IconButtonPrefab = "Icon Button";
         public const string TogglePrefab = "Text Toggle";
         public const string SliderPrefab = "Slider";
         // Carries StopsHotkeysWhenInputFieldFocused, so typing in it does not also
