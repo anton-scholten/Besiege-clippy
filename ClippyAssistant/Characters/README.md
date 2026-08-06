@@ -137,6 +137,14 @@ python3 tools/fetch_agents.py --list      # see what is available
 python3 tools/fetch_agents.py Clippy Rover  # just these two
 ```
 
+Those sprite sheets are colour-keyed: their see-through pixels are magenta with
+zero alpha. Zero alpha hides a pixel but not its colour, and bilinear filtering
+mixes the texels around each sample — so the magenta blends into the character's
+outline and shows up as a pink fringe. Every texture a pack loads therefore gets
+its transparent pixels repainted to match the visible ones beside them, which
+leaves nothing wrong to blend towards. Alpha is untouched, so nothing new is
+drawn; it costs about 85 ms for a sheet the size of Clippy's, once, at load.
+
 clippy.js stores its sounds as base64 data URIs inside `sounds-ogg.js`, which
 Unity cannot load. `fetch_agents.py` decodes them into real `.ogg` files under
 `sounds/`, which the mod then hands to Besiege's own resource loader

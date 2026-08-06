@@ -464,12 +464,103 @@ namespace ClippyAssistant
                 tex.filterMode = FilterMode.Bilinear;
                 tex.wrapMode = TextureWrapMode.Clamp;
                 tex.anisoLevel = 1;
+                BleedEdges(tex);
                 return tex;
             }
             catch (Exception e)
             {
                 Log.Warn("Could not read image " + path + ": " + e.Message);
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// Spreads the colour of every visible pixel into the transparent ones beside
+        /// it, so the sprite has no fringe.
+        ///
+        /// The Office Assistant sheets keep their see-through pixels as magenta with
+        /// zero alpha. Zero alpha hides the pixel but not its colour: bilinear
+        /// filtering mixes the four texels around a sample, so along the edge of a
+        /// character the magenta is mixed in with it and comes out as a pink outline.
+        /// Alpha is not the sprite's outline, it is only its coverage.
+        ///
+        /// The cure is to make the invisible pixels agree with their visible
+        /// neighbours -- then there is nothing wrong to blend towards. Their alpha
+        /// stays zero, so nothing new is drawn; only the colour that was already
+        /// being blended in changes.
+        ///
+        /// One pixel is enough for bilinear, which never reaches further than the
+        /// texels either side of a sample.
+        /// </summary>
+        private static void BleedEdges(Texture2D tex)
+        {
+            try
+            {
+                int width = tex.width;
+                int height = tex.height;
+                if (width < 2 || height < 2)
+                {
+                    return;
+                }
+
+                Color32[] pixels = tex.GetPixels32();
+                bool changed = false;
+
+                // Walked from the visible pixels outwards rather than from the
+                // transparent ones inwards. Sheets are mostly empty space, and this
+                // way the work is proportional to the character rather than to the
+                // sheet -- which for Clippy is three million pixels instead of ten.
+                for (int y = 0; y < height; y++)
+                {
+                    int row = y * width;
+                    for (int x = 0; x < width; x++)
+                    {
+                        Color32 lit = pixels[row + x];
+                        if (lit.a == 0)
+                        {
+                            continue;
+                        }
+
+                        for (int dy = -1; dy <= 1; dy++)
+                        {
+                            int ny = y + dy;
+                            if (ny < 0 || ny >= height)
+                            {
+                                continue;
+                            }
+                            int neighbourRow = ny * width;
+                            for (int dx = -1; dx <= 1; dx++)
+                            {
+                                int nx = x + dx;
+                                if (nx < 0 || nx >= width || (dx == 0 && dy == 0))
+                                {
+                                    continue;
+                                }
+
+                                int at = neighbourRow + nx;
+                                if (pixels[at].a != 0)
+                                {
+                                    continue;
+                                }
+                                pixels[at].r = lit.r;
+                                pixels[at].g = lit.g;
+                                pixels[at].b = lit.b;
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+
+                if (changed)
+                {
+                    tex.SetPixels32(pixels);
+                    tex.Apply();
+                }
+            }
+            catch (Exception e)
+            {
+                // A sheet too large to copy is still perfectly usable, fringe and all.
+                Log.Warn("Could not clean the edges of " + tex.name + ": " + e.Message);
             }
         }
 
