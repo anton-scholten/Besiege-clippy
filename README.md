@@ -59,16 +59,15 @@ Both hotkeys are registered through the mod loader's key system, so they're
 rebindable in Besiege's own controls screen. `Ctrl+J` and `Ctrl+L` are unused by
 the base game (`Ctrl+K` is the console, `Ctrl+H` is mod reload).
 
-It does not blink out when you switch it off: the bubble closes, it plays its own
-goodbye — Clippy's `GoodBye`, and whatever the others were drawn with — and only
-then leaves. Switching it back on it waves first and says nothing until it has
-finished. Being hidden because of *where you are* (the menus, the builder) is
-still instant; those change with the level, and a goodbye played into a loading
-screen is one nobody sees.
+It is there wherever you are — the menus, the builder, mid-simulation — until you
+send it away. It does not blink out when you do: the bubble closes, it plays its
+own goodbye — Clippy's `GoodBye`, and whatever the others were drawn with — and
+only then leaves. Switching it back on it waves first and says nothing until it
+has finished. The one place it does not appear is a loading screen, where there
+is nothing to stand in front of.
 
-The options panel covers size, tip frequency, volume, which character is active,
-which animation it plays, and whether the assistant appears in menus / the
-builder / simulation independently.
+The options panel covers size, tip frequency, volume, which character is active
+and which animation it plays.
 
 Its top bar carries the actions, each with a tooltip: on the left the **reload
 arrow** (re-reads characters and tips from disk), the **four inward arrows** and
@@ -82,10 +81,9 @@ made a mess of, and it acts on that one assistant, not on the others.
 
 The **die** rolls every assistant at once — character, size, dialogue size,
 volume, tip interval, and where each one stands, scattered so they land clear of
-each other. It leaves alone the settings a roll would only spoil: where the
-assistant is allowed to appear (one that randomly switched itself off would read
-as broken, not random) and any message you have typed, which is yours rather than
-chance's. Roughly one assistant in four also comes out with an animation pinned.
+each other. It leaves alone any message you have typed, which is yours rather
+than chance's. Roughly one assistant in four also comes out with an animation
+pinned.
 
 ## More than one of them
 

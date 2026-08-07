@@ -112,20 +112,24 @@ namespace ClippyAssistant
         }
 
         /// <summary>
-        /// Whether the mod is set to show itself here at all. Menus, the builder and
-        /// simulation can each be turned off independently.
+        /// Whether the assistant belongs here at all.
+        ///
+        /// Everywhere the mod can name: menus, the builder and simulation. There
+        /// used to be a switch per place, and it went because the bin says the same
+        /// thing more plainly -- an assistant is there until it is sent away, and
+        /// Ctrl+J brings it back. What is left is the one case that is not a
+        /// preference: somewhere the mod does not recognise, which in practice is a
+        /// loading screen, where there is nothing to stand in front of.
         /// </summary>
-        public static bool VisibleIn(int context, AssistantSettings settings)
+        public static bool VisibleIn(int context)
         {
             switch (context)
             {
                 case Context.MainMenu:
                 case Context.LevelSelect:
-                    return settings.ShowInMenus;
                 case Context.Builder:
-                    return settings.ShowInBuilder;
                 case Context.Simulation:
-                    return settings.ShowInSimulation;
+                    return true;
             }
             return false;
         }

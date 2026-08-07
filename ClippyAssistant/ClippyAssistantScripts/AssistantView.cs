@@ -197,9 +197,6 @@ namespace ClippyAssistant
         private RectTransform _addWarning;
         private float _addWarningUntil;
 
-        private Toggle _menusToggle;
-        private Toggle _builderToggle;
-        private Toggle _simulationToggle;
         private Toggle _autoTipsToggle;
         private UnityEngine.UI.Slider _intervalSlider;
         private UnityEngine.UI.Slider _sizeSlider;
@@ -1566,30 +1563,11 @@ namespace ClippyAssistant
                 }
             }
 
-            AddSeparator(ref y);
-
-            _menusToggle = AddToggleRow(ref y, "Show in menus", delegate(bool on)
-            {
-                _settings.ShowInMenus = on;
-                CommitSettings();
-            });
-            _builderToggle = AddToggleRow(ref y, "Show while building", delegate(bool on)
-            {
-                _settings.ShowInBuilder = on;
-                CommitSettings();
-            });
-            _simulationToggle = AddToggleRow(ref y, "Show while simulating", delegate(bool on)
-            {
-                _settings.ShowInSimulation = on;
-                CommitSettings();
-            });
             _autoTipsToggle = AddToggleRow(ref y, "Automatic tips", delegate(bool on)
             {
                 _settings.AutoTips = on;
                 CommitSettings();
             });
-
-            AddSeparator(ref y);
 
             // Own message. Given a caption row and the full width beneath it,
             // because a sentence needs more room than a value does.
@@ -1696,9 +1674,6 @@ namespace ClippyAssistant
             _helpBadge = null;
             _animationOption = null;
             _animationDropdown = null;
-            _menusToggle = null;
-            _builderToggle = null;
-            _simulationToggle = null;
             _autoTipsToggle = null;
             _customTextInput = null;
             _intervalSlider = null;
@@ -2520,22 +2495,6 @@ namespace ClippyAssistant
             return input;
         }
 
-        private void AddSeparator(ref float y)
-        {
-            RectTransform row = NewRow(ref y, 4f);
-            GameObject line = UIF.Spawn(UIF.PanelPrefab, row);
-            if (line != null)
-            {
-                line.name = "Separator";
-                Image image = line.GetComponent<Image>();
-                if (image != null)
-                {
-                    image.raycastTarget = false;
-                }
-                UIF.Span(UIF.Rect(line), 0f, 1f);
-            }
-        }
-
         /// <summary>A full-width Besiege toggle, label included.</summary>
         private Toggle AddToggleRow(ref float y, string caption, Action<bool> onChanged)
         {
@@ -3230,9 +3189,6 @@ namespace ClippyAssistant
             // would call straight back into here and fight the user's input.
             _refreshing = true;
 
-            SetToggle(_menusToggle, _settings.ShowInMenus);
-            SetToggle(_builderToggle, _settings.ShowInBuilder);
-            SetToggle(_simulationToggle, _settings.ShowInSimulation);
             SetToggle(_autoTipsToggle, _settings.AutoTips);
 
             if (_customTextInput != null && !_customTextInput.isFocused &&

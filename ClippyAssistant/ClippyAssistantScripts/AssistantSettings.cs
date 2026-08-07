@@ -57,10 +57,6 @@ namespace ClippyAssistant
         public bool Enabled = true;
         public string Character = DefaultCharacter;
 
-        public bool ShowInMenus = true;
-        public bool ShowInBuilder = true;
-        public bool ShowInSimulation = true;
-
         /// <summary>Automatic idle tips, as opposed to event-triggered ones.</summary>
         public bool AutoTips = true;
 
@@ -198,9 +194,6 @@ namespace ClippyAssistant
         {
             AssistantSettings fresh = new AssistantSettings();
             Character = fresh.Character;
-            ShowInMenus = fresh.ShowInMenus;
-            ShowInBuilder = fresh.ShowInBuilder;
-            ShowInSimulation = fresh.ShowInSimulation;
             AutoTips = fresh.AutoTips;
             CustomText = fresh.CustomText;
             SoundVolume = fresh.SoundVolume;
@@ -251,9 +244,6 @@ namespace ClippyAssistant
                     TextConfig cfg = TextConfig.Parse(Modding.ModIO.ReadAllText(s.Path, true));
                     s.Enabled = cfg.GetBool("enabled", s.Enabled);
                     s.Character = cfg.GetString("character", s.Character);
-                    s.ShowInMenus = cfg.GetBool("show_in_menus", s.ShowInMenus);
-                    s.ShowInBuilder = cfg.GetBool("show_in_builder", s.ShowInBuilder);
-                    s.ShowInSimulation = cfg.GetBool("show_in_simulation", s.ShowInSimulation);
                     s.AutoTips = cfg.GetBool("auto_tips", s.AutoTips);
                     s.CustomText = Unescape(cfg.GetString("custom_text", s.CustomText));
                     s.SoundVolume = cfg.GetFloat("sound_volume", s.SoundVolume);
@@ -307,10 +297,6 @@ namespace ClippyAssistant
                 sb.AppendLine();
                 sb.AppendLine("enabled = " + Bool(Enabled));
                 sb.AppendLine("character = " + Character);
-                sb.AppendLine();
-                sb.AppendLine("show_in_menus = " + Bool(ShowInMenus));
-                sb.AppendLine("show_in_builder = " + Bool(ShowInBuilder));
-                sb.AppendLine("show_in_simulation = " + Bool(ShowInSimulation));
                 sb.AppendLine();
                 sb.AppendLine("auto_tips = " + Bool(AutoTips));
                 sb.AppendLine("# Type a message here (or in the options panel) and the assistant");

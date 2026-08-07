@@ -200,10 +200,8 @@ namespace ClippyAssistant
         /// Rolls this assistant's settings: a different character, a different size,
         /// a different voice, a different way of animating.
         ///
-        /// Not everything is rolled. Whether it appears in the menus, the builder or
-        /// simulation is left alone, because an assistant that randomly switches
-        /// itself off looks broken rather than random, and so is the message the
-        /// player typed themselves -- that is theirs, not chance's.
+        /// Not everything is rolled. The message the player typed themselves is left
+        /// alone -- that is theirs, not chance's.
         /// </summary>
         public void Randomize()
         {
@@ -928,7 +926,7 @@ namespace ClippyAssistant
             }
 
             bool wanted = _settings.Enabled && _pack != null &&
-                          GameContext.VisibleIn(GameContext.Current, _settings);
+                          GameContext.VisibleIn(GameContext.Current);
             UpdateTransition(wanted);
 
             // An added assistant that has been binned leaves once it has finished
@@ -989,12 +987,11 @@ namespace ClippyAssistant
             if (wanted != _wasWanted)
             {
                 _wasWanted = wanted;
-                // Only when the assistant is actually on screen either side of it.
-                // Switching it off while it is hidden in the builder has nothing to
-                // animate, and switching it on there should not queue up a wave for
-                // whenever the player next goes somewhere it shows.
+                // Only where there is something to see it. Ctrl+J during a loading
+                // screen has nothing to animate, and should not queue up a wave for
+                // whenever the next scene finishes arriving either.
                 bool onScreen = _pack != null &&
-                                GameContext.VisibleIn(GameContext.Current, _settings);
+                                GameContext.VisibleIn(GameContext.Current);
                 if (onScreen)
                 {
                     Begin(wanted ? Arriving : Leaving);
