@@ -236,6 +236,20 @@ namespace ClippyAssistant
         /// a mood has several candidates one is chosen at random, which is how the
         /// classic agents cycle through their various idle behaviours.
         /// </summary>
+        /// <summary>
+        /// True if the pack has an animation of its own for this mood.
+        ///
+        /// <see cref="Get"/> falls back to Idle, which is right when a mood is only
+        /// a flavour of standing there -- but not for the arrival and departure,
+        /// where an idle would play in place of the goodbye and hold the assistant
+        /// on screen for a beat with nothing happening. Ask first, and skip the
+        /// ceremony for a pack that has no animation for it.
+        /// </summary>
+        public bool Has(int mood)
+        {
+            return mood >= 0 && mood < _clips.Length && _clips[mood].Count > 0;
+        }
+
         public AnimationClip Get(int mood)
         {
             AnimationClip clip = Pick(mood);

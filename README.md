@@ -55,6 +55,13 @@ Both hotkeys are registered through the mod loader's key system, so they're
 rebindable in Besiege's own controls screen. `Ctrl+J` and `Ctrl+L` are unused by
 the base game (`Ctrl+K` is the console, `Ctrl+H` is mod reload).
 
+It does not blink out when you switch it off: the bubble closes, it plays its own
+goodbye — Clippy's `GoodBye`, and whatever the others were drawn with — and only
+then leaves. Switching it back on it waves first and says nothing until it has
+finished. Being hidden because of *where you are* (the menus, the builder) is
+still instant; those change with the level, and a goodbye played into a loading
+screen is one nobody sees.
+
 The options panel covers size, tip frequency, volume, which character is active,
 which animation it plays, and whether the assistant appears in menus / the
 builder / simulation independently. The bin in its top bar turns the assistant

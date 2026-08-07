@@ -51,6 +51,16 @@ namespace ClippyAssistant
         private int _mood = Mood.Idle;
         private bool _moodIsOneShot;
 
+        // Coming and going. The assistant does not blink out when it is switched
+        // off: it says goodbye first, and waves before it starts talking again.
+        private const int Settled = 0;
+        private const int Arriving = 1;
+        private const int Leaving = 2;
+        private int _transition = Settled;
+        /// <summary>Whether the assistant was wanted on screen last frame.</summary>
+        private bool _wasWanted;
+        private bool _wantedKnown;
+
         // Tip scheduling. All times are unscaled: the game pauses time, we should not.
         private float _bubbleHideAt;
         private float _nextAutoTipAt;
@@ -612,7 +622,10 @@ namespace ClippyAssistant
 
         private void UpdateAnimation()
         {
-            if (UpdatePinnedAnimation())
+            // A pinned animation holds the assistant still on one clip, which is not
+            // something to do to it half way through arriving or leaving. The pin is
+            // picked up again by the next frame after the transition ends.
+            if (_transition == Settled && UpdatePinnedAnimation())
             {
                 return;
             }
@@ -642,7 +655,11 @@ namespace ClippyAssistant
             if (_animator.Waiting)
             {
                 int resting = BaseMood;
-                if (_moodIsOneShot || _mood != resting)
+                // Always exit during a transition, whatever is playing. Something
+                // else replacing the mood mid-goodbye would otherwise leave a
+                // looping clip waiting to be exited by a condition that never comes,
+                // and an assistant that was told to leave and then just stood there.
+                if (_transition != Settled || _moodIsOneShot || _mood != resting)
                 {
                     _animator.RequestExit();
                 }
@@ -651,6 +668,15 @@ namespace ClippyAssistant
 
             if (_animator.Finished)
             {
+                // The goodbye or the greeting has played out. Leaving hands over to
+                // Update, which stops drawing the assistant the moment this clears.
+                if (_transition != Settled)
+                {
+                    _transition = Settled;
+                    SetMood(BaseMood, false);
+                    return;
+                }
+
                 int next = BaseMood;
                 if (_moodIsOneShot || next != _mood)
                 {
@@ -691,17 +717,113 @@ namespace ClippyAssistant
 
             HandleHotkeys();
 
-            bool visible = _settings.Enabled && _pack != null &&
-                           GameContext.VisibleIn(GameContext.Current, _settings);
-            _view.SetVisible(visible);
+            bool wanted = _settings.Enabled && _pack != null &&
+                          GameContext.VisibleIn(GameContext.Current, _settings);
+            UpdateTransition(wanted);
 
-            if (visible)
+            // Still drawn while it is leaving: that is the whole point of a goodbye.
+            _view.SetVisible(wanted || _transition == Leaving);
+
+            if (wanted || _transition == Leaving)
             {
                 UpdateAnimation();
+            }
+
+            // Nothing is said while it is coming or going. Arriving is the case that
+            // matters: a tip that opened during the wave would be talking before the
+            // assistant had finished arriving.
+            if (wanted && _transition == Settled)
+            {
                 UpdateTipSchedule();
             }
 
             _settings.SaveIfDirty();
+        }
+
+        /// <summary>
+        /// Starts the goodbye or the greeting when the assistant is switched off or
+        /// on, and lets a transition already running finish.
+        ///
+        /// Only the switch does this -- the trash button, Ctrl+J. Being hidden
+        /// because of where the player is (the menus, the builder) stays instant:
+        /// those change with the scene, and a goodbye played into a scene load is a
+        /// goodbye nobody sees.
+        /// </summary>
+        private void UpdateTransition(bool wanted)
+        {
+            // However the assistant starts is how it starts: an assistant switched
+            // off when the game was last played should not wave goodbye on load.
+            if (!_wantedKnown)
+            {
+                _wantedKnown = true;
+                _wasWanted = wanted;
+            }
+
+            if (wanted != _wasWanted)
+            {
+                _wasWanted = wanted;
+                // Only when the assistant is actually on screen either side of it.
+                // Switching it off while it is hidden in the builder has nothing to
+                // animate, and switching it on there should not queue up a wave for
+                // whenever the player next goes somewhere it shows.
+                bool onScreen = _pack != null &&
+                                GameContext.VisibleIn(GameContext.Current, _settings);
+                if (onScreen)
+                {
+                    Begin(wanted ? Arriving : Leaving);
+                    return;
+                }
+                _transition = Settled;
+            }
+
+            if (_transition == Settled)
+            {
+                return;
+            }
+
+            // The animation itself is driven by UpdateAnimation, which reports back
+            // by clearing the transition when the clip runs out.
+            if (_pack == null)
+            {
+                _transition = Settled;
+            }
+        }
+
+        /// <summary>
+        /// Puts the assistant into its arrival or departure animation. Falls straight
+        /// through for a pack with no animation for it, rather than standing there
+        /// idling for a second on the way out.
+        /// </summary>
+        private void Begin(int transition)
+        {
+            int mood = transition == Leaving ? Mood.Leave : Mood.Greet;
+            if (_pack == null || !_pack.Has(mood))
+            {
+                _transition = Settled;
+                if (transition == Leaving)
+                {
+                    _view.SetBubbleVisible(false);
+                }
+                return;
+            }
+
+            // The bubble goes first either way: on the way out because a goodbye
+            // delivered around a speech bubble is not a goodbye, and on the way in
+            // because whatever it was saying belongs to before it left.
+            _view.SetBubbleVisible(false);
+            _pinnedText = null;
+            _bubbleHideAt = 0f;
+            _queuedPool = null;
+
+            _transition = transition;
+            SetMood(mood, true);
+
+            // An arrival is a greeting, so the first thing said afterwards should be
+            // said normally rather than greeting all over again.
+            _hasGreeted = true;
+
+            // Nothing until it has arrived and had a moment to settle.
+            _nextAutoTipAt = Now + GreetDelay;
         }
 
         /// <summary>
@@ -713,6 +835,10 @@ namespace ClippyAssistant
         {
             _view.SetBubbleVisible(false);
             _view.SetPanelVisible(false);
+            // A goodbye interrupted by a level loading is a goodbye nobody is going
+            // to see the end of. Dropped here rather than left running, so the mood
+            // set below cannot strand the transition it was in the middle of.
+            _transition = Settled;
             SetMood(Mood.Idle, false);
 
             // Settle before saying anything about the new place.

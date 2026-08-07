@@ -86,15 +86,17 @@ height is `ceil(frames / cols) * cell_height`. Transparent PNG.
 | --- | --- |
 | `idle` | **required** — the resting animation, and the fallback for every missing state |
 | `talk` | while a speech bubble is on screen |
-| `greet` | the first thing the assistant says in a session |
+| `greet` | arriving — switched back on, and the first thing said in a session |
 | `idea` | tips offering a suggestion |
 | `alert` | warnings |
 | `celebrate` | good news |
 | `sad` | the machine was destroyed |
 | `think` | reflective tips |
-| `leave` | reserved for a dismissal animation |
+| `leave` | leaving — the bin in the options window, or `Ctrl+J` |
 
 Any state you leave out falls back to `idle`, so a one-animation pack is valid.
+`greet` and `leave` are the exceptions: rather than stand there idling on the way
+out, a pack without them is simply switched off and on, as it was before.
 
 The state name is also the animation's name in the options panel's **Animation**
 selector, where any of them can be picked and held on repeat — or frozen on one
