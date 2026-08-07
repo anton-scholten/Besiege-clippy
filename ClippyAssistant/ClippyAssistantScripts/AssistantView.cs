@@ -106,7 +106,10 @@ namespace ClippyAssistant
 
         public Action<string> CharacterChosen;
         public Action ReloadClicked;
-        public Action ResetPositionClicked;
+
+        /// <summary>The four inward arrows: this assistant back to how it started.</summary>
+        public Action ResetClicked;
+
         public Action HideClicked;
         /// <summary>The top bar's "+": another assistant, like this one.</summary>
         public Action AddClicked;
@@ -162,6 +165,15 @@ namespace ClippyAssistant
 
         private RectTransform _window;
         private RectTransform _content;
+
+        /// <summary>
+        /// The height the window was last laid out at, or zero before the first
+        /// pass. Read back off the rect instead and a window whose rows are rebuilt
+        /// while it is hidden would measure whatever Unity last left there; keeping
+        /// the number means the comparison is between two of this code's own values.
+        /// See <see cref="SizeWindow"/>.
+        /// </summary>
+        private float _windowHeight;
 
         // The top bar's right-hand group, which re-flows; see LayoutTopBarButtons.
         private Transform _topBar;
@@ -694,6 +706,7 @@ namespace ClippyAssistant
             }
             _window = null;
             _content = null;
+            _windowHeight = 0f;
             ForgetRowControls();
             PanelVisible = false;
         }
@@ -1399,6 +1412,19 @@ namespace ClippyAssistant
                 return;
             }
             window.name = "AssistantOptions";
+
+            // A canvas of its own, above every assistant's rather than just this
+            // one's. Two things would otherwise draw over it: another assistant's
+            // speech bubble, whose canvas may sort higher than this assistant's, and
+            // this assistant's own character, which is rebuilt on a change of
+            // character and comes back as a later sibling than the window. Sorting
+            // order settles both. A nested canvas needs its own raycaster, or the
+            // window stops taking clicks.
+            Canvas canvas = window.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = UIBuilder.WindowOrder(_settings.Id);
+            window.AddComponent<GraphicRaycaster>();
+
             _window = UIF.Rect(window);
             _window.anchorMin = _window.anchorMax = new Vector2(0.5f, 0.5f);
             _window.pivot = new Vector2(0.5f, 0.5f);
@@ -1594,11 +1620,37 @@ namespace ClippyAssistant
                 });
 
             // Every button that was down here is an icon in the top bar now: reload,
-            // reset position, and turning the assistant off. See SetUpTopBar.
+            // reset, and turning the assistant off. See SetUpTopBar.
 
             RaiseTooltips();
-            UIBuilder.SetSize(_window, WindowWidth, -y + TopBarHeight + WindowPadding);
+            SizeWindow(-y + TopBarHeight + WindowPadding);
             AuditGraphics("options window");
+        }
+
+        /// <summary>
+        /// Sizes the window to its rows, growing downwards.
+        ///
+        /// The window is pivoted in its middle -- it is dragged by that, and dropped
+        /// wherever the player lets go -- so a change of height would move both edges
+        /// half of it. That is wrong here: the frame picker appears and disappears as
+        /// an animation is pinned and unpinned, and a window whose title bar jumps
+        /// upwards while you are working near the top of it is a window that moves
+        /// out from under the pointer. The top edge is the one thing the player is
+        /// holding still in their head, so the bottom does the moving.
+        ///
+        /// The first pass is exempt: there is nothing on screen to keep still yet,
+        /// and honouring the prefab's own height would drop the window somewhere
+        /// other than where it was told to open.
+        /// </summary>
+        private void SizeWindow(float height)
+        {
+            float previous = _windowHeight;
+            UIBuilder.SetSize(_window, WindowWidth, height);
+            _windowHeight = height;
+            if (previous > 0f && previous != height)
+            {
+                _window.anchoredPosition += new Vector2(0f, (previous - height) * 0.5f);
+            }
         }
 
         /// <summary>The animation the player pinned, if this pack has one by that name.</summary>
@@ -1717,12 +1769,12 @@ namespace ClippyAssistant
             });
             AddTooltip(topBar, reload, "Reload the mod\n(characters and tips)");
 
-            RectTransform recentre = AddTopBarButton(topBar, closeRect, -2, "ResetPosition",
+            RectTransform recentre = AddTopBarButton(topBar, closeRect, -2, "Reset",
                                                      UIBuilder.RecentreSprite(), delegate
             {
-                if (ResetPositionClicked != null) { ResetPositionClicked(); }
+                if (ResetClicked != null) { ResetClicked(); }
             });
-            AddTooltip(topBar, recentre, "Move the assistant\nback to its corner");
+            AddTooltip(topBar, recentre, "Reset this assistant\n(settings and position)");
 
             RectTransform die = AddTopBarButton(topBar, closeRect, -3, "Randomize",
                                                 UIBuilder.DieSprite(), delegate

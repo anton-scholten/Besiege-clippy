@@ -4,11 +4,15 @@ An always-on office assistant for [Besiege](https://store.steampowered.com/app/3
 It hovers over the game and offers tips — on the main menu, while you're building,
 and while your machine is busy falling apart mid-simulation.
 
-The character is a swappable skin. The one that ships with the mod is **Clippo**,
-an original bent-wire paperclip drawn procedurally — no relation to the real
-Clippy, which you can install separately along with nine other Office Assistants
-(see [Swapping the character](#swapping-the-character)). Drop another folder into
-`Characters/` to replace it entirely.
+The character is a swappable skin. The only one that ships with the mod is
+**Clippo**, an original bent-wire paperclip drawn procedurally — no relation to
+the real Clippy, which you can install separately along with nine other Office
+Assistants (see [Swapping the character](#swapping-the-character)). Drop another
+folder into `Characters/` to replace it entirely.
+
+An assistant asks for **Clippy** by default and gets him if you have fetched him;
+until then it falls back to Clippo, which is why a fresh install shows a paperclip
+of its own drawing.
 
 ```
 It looks like you're building a siege engine.
@@ -67,10 +71,14 @@ which animation it plays, and whether the assistant appears in menus / the
 builder / simulation independently.
 
 Its top bar carries the actions, each with a tooltip: on the left the **reload
-arrow** (re-reads characters and tips from disk), the **four inward arrows**
-(puts the assistant back in its corner if you have dragged it somewhere
-unhelpful) and the **die**; on the right the **+**, which adds another assistant,
-and the **bin**.
+arrow** (re-reads characters and tips from disk), the **four inward arrows** and
+the **die**; on the right the **+**, which adds another assistant, and the
+**bin**.
+
+The **four inward arrows** put this assistant back the way it started: its
+corner, its character, its size, its volume, its tip interval, and no pinned
+animation or message of its own. It is the way out of a set of settings you have
+made a mess of, and it acts on that one assistant, not on the others.
 
 The **die** rolls every assistant at once — character, size, dialogue size,
 volume, tip interval, and where each one stands, scattered so they land clear of
@@ -90,7 +98,10 @@ nowhere.
 From then on the two are strangers. Each has its own character, its own settings,
 its own tips and its own timing, and each is configured from its own options
 window (numbered in the title bar, and cascaded so they do not open on top of
-each other). Up to twelve at once, and they all come back after a restart.
+each other). Up to twelve at once, and they all come back after a restart. Any of
+them can add another — an added assistant has the same **+** as the original, and
+uses it the same way — and the twelfth will tell you it is the twelfth rather than
+leaving you clicking a button that has stopped doing anything.
 
 While a numbered window is open, that assistant wears its number on its top-right
 corner, so it is obvious across a crowded screen which one the window in front of
@@ -285,7 +296,7 @@ ClippyAssistant/                  the folder Besiege loads
     UIFactory.cs                  the only file that talks to UI Factory 3
     AssistantView.cs              character, speech bubble, options window
     Assistants.cs                 the only file that knows there are several
-  Characters/Clippo/              default character pack (art + character.txt)
+  Characters/Clippo/              the bundled character pack (art + character.txt)
   Tips/*.txt                      tip content
   Resources/                      mod list icon and workshop thumbnail
 tools/build.sh                    compiles the mod with Besiege's own compiler

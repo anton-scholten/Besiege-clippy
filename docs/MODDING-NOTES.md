@@ -748,6 +748,23 @@ each time. A cache keyed by folder fixes it, and is safe here only because
 nothing ever destroys a pack's textures — check that before sharing them, since
 one `Destroy` would blank the character for everyone else holding it.
 
+Layering is easiest to get wrong once there are several. Anything the player
+*opened* should sit above anything that *arrives on its own*, and with one canvas
+per copy that is not what happens: copy 2's speech bubble sorts above copy 1's
+window, because their canvases do. Give the window a canvas of its own with
+`overrideSorting` and a base well above the characters'. That fixes a second bug
+for free — a window built before the character is rebuilt ends up an earlier
+sibling than it, so its own assistant's bubble would draw over it. **A nested
+canvas needs its own `GraphicRaycaster`**, or the thing you just lifted stops
+taking clicks. Keep every band, plus the per-copy offset, under 29999:
+
+```
+29000 + id   character and speech bubble
+29600 + id   options window
+29999        the dropdown's click-outside blocker   (not ours)
+30000        the dropdown's popup list              (not ours)
+```
+
 **Keep your canvas below sorting order 30000 if you use a dropdown.**
 `UnityEngine.UI.Dropdown.Show` puts the popup list on its own canvas with
 `overrideSorting = true` and `sortingOrder = 30000`, hardcoded — and the blocker
@@ -787,6 +804,13 @@ a hand-mixed panel never looked transparent enough.
   wrong size next to the game's own.
 - The `Window` prefab's scroll view can be deleted if the window is sized to its
   contents; its `TopBar` keeps working, drag included.
+- **A window sized to its contents needs an edge to grow from.** The prefab is
+  pivoted in its middle, which is right for dragging and wrong for resizing: a
+  row that appears moves the title bar up by half the row's height, and the
+  window slides out from under the pointer that just caused it. Keep the last
+  height, and offset `anchoredPosition.y` by half the difference on every resize
+  so the top edge holds still and the bottom does the moving. Exempt the first
+  pass, or the window opens somewhere other than where it was placed.
 
 ## Things that bit, or nearly did
 

@@ -45,8 +45,17 @@ namespace ClippyAssistant
         public const float MinVolume = 0f;
         public const float MaxVolume = 2f;               // 200%, i.e. amplified
 
+        /// <summary>
+        /// The character a fresh assistant starts as. Clippy is the one people come
+        /// to this mod for, so it is what they get if they have him -- and the mod
+        /// does not ship him, so this is a name that may well not resolve. That is
+        /// deliberate and handled where characters are loaded: a name with no folder
+        /// behind it falls back to the bundled pack rather than failing.
+        /// </summary>
+        public const string DefaultCharacter = "Clippy";
+
         public bool Enabled = true;
-        public string Character = "Clippo";
+        public string Character = DefaultCharacter;
 
         public bool ShowInMenus = true;
         public bool ShowInBuilder = true;
@@ -79,10 +88,10 @@ namespace ClippyAssistant
         /// Volume for the character's own voice clips, if its pack ships any.
         /// Zero is off; there is no separate on/off setting, since this says it.
         /// </summary>
-        public float SoundVolume = 0.7f;
+        public float SoundVolume = 1f;
 
         /// <summary>Seconds between idle tips.</summary>
-        public float TipInterval = 75f;
+        public float TipInterval = 2f;
 
         /// <summary>Size multiplier for the character itself.</summary>
         public float Scale = 1f;
@@ -172,6 +181,37 @@ namespace ClippyAssistant
             }
             ids.Sort();
             return ids;
+        }
+
+        /// <summary>
+        /// Puts everything the player can set back the way it comes out of the box.
+        ///
+        /// The values are read off a new instance rather than written out a second
+        /// time here, so a default is stated once, at its field, and cannot drift
+        /// apart from what a first run actually gets.
+        ///
+        /// Two things are left alone, because neither is a preference: which
+        /// assistant this is, and whether it is switched on -- resetting an
+        /// assistant should not make one that had been sent away reappear.
+        /// </summary>
+        public void ResetToDefaults()
+        {
+            AssistantSettings fresh = new AssistantSettings();
+            Character = fresh.Character;
+            ShowInMenus = fresh.ShowInMenus;
+            ShowInBuilder = fresh.ShowInBuilder;
+            ShowInSimulation = fresh.ShowInSimulation;
+            AutoTips = fresh.AutoTips;
+            CustomText = fresh.CustomText;
+            SoundVolume = fresh.SoundVolume;
+            TipInterval = fresh.TipInterval;
+            Scale = fresh.Scale;
+            BubbleScale = fresh.BubbleScale;
+            Animation = fresh.Animation;
+            AnimationFrame = fresh.AnimationFrame;
+            AnchorX = fresh.AnchorX;
+            AnchorY = fresh.AnchorY;
+            _dirty = true;
         }
 
         /// <summary>Everything the player can set, copied onto a new assistant.</summary>
@@ -305,7 +345,7 @@ namespace ClippyAssistant
         {
             if (Character == null || Character.Trim().Length == 0)
             {
-                Character = "Clippo";
+                Character = DefaultCharacter;
             }
             if (CustomText == null)
             {

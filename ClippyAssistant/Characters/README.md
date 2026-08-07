@@ -16,7 +16,7 @@ adding a character never means editing the manifest.
 
 ```
 Characters/
-  Clippo/            <- the default pack, shown as "Clippo" in the selector, from tools/generate_character_art.py
+  Clippo/            <- the bundled pack, shown as "Clippo" in the selector, from tools/generate_character_art.py
     character.txt    <- the only required file
     idle.png  talk.png  greet.png ...   <- sprite sheets
     bubble.png  tail.png  button.png  button_hover.png  panel.png
@@ -235,3 +235,9 @@ The first entry that matches anything wins. Unmapped moods fall back to `idle`.
 Agents bring no speech-bubble or button art, so those are borrowed from the
 `Clippo/` pack in this folder. Keep that folder installed, or add your own
 `bubble.png` / `button.png` / `panel.png` to the agent's folder to override.
+
+`Clippo/` is also where a missing character lands. An assistant asks for `Clippy`
+by default, and the mod does not ship him, so on an install where the agents have
+not been fetched that name resolves to nothing — and rather than show an empty
+corner it falls back here, and writes the name it settled on back to the settings
+file.

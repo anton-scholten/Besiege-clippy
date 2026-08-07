@@ -302,10 +302,23 @@ namespace ClippyAssistant
             return assistant;
         }
 
+        /// <summary>
+        /// An id nobody is using. Checked against the settings files as well as the
+        /// assistants on screen, because the two can disagree: files are the roster,
+        /// and one can outlive its assistant -- a restore that stopped at
+        /// <see cref="Limit"/>, or a spawn that failed. Handing such an id out would
+        /// be worse than pointless, since the first thing an added assistant does is
+        /// save, which would write straight over settings belonging to someone else.
+        /// </summary>
         private static int NextId()
         {
+            List<int> saved = AssistantSettings.Saved();
             for (int id = 1; id < Limit * 4; id++)
             {
+                if (saved.Contains(id))
+                {
+                    continue;
+                }
                 bool taken = false;
                 for (int i = 0; i < Live.Count && !taken; i++)
                 {

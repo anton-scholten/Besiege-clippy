@@ -52,6 +52,45 @@ namespace ClippyAssistant
             get { return BesiegeSkin.Font; }
         }
 
+        // Where the mod's canvases sit, all of them in one place because they have to
+        // be read against each other and against one number that is not ours.
+        //
+        // Above Besiege's own canvases, so the assistant is never covered -- but
+        // below 30000, the sorting order UnityEngine.UI.Dropdown hardcodes for the
+        // canvas it puts a popup list on. Sitting *at* 30000 means the options
+        // window's animation list ties with the window it belongs to and loses:
+        // invisible, and unclickable behind it. The blocker that catches clicks
+        // outside the list takes 29999, so everything of ours stays below that.
+        //
+        // Besiege's own UI does not set a sorting order in code at all, so there is
+        // nothing between here and there to collide with.
+        private const int AssistantBase = 29000;
+        private const int WindowBase = 29600;
+        // How far an id is allowed to lift a canvas. Far more than the dozen
+        // assistants the mod will run, and chosen so that even a hand-edited id
+        // cannot push a window up to the 29999 the dropdown's blocker takes.
+        private const int MaxAssistants = 300;
+
+        /// <summary>
+        /// An assistant's own canvas: its character and speech bubble. A step apart
+        /// per assistant, so the newest is the one in front where two overlap.
+        /// </summary>
+        public static int AssistantOrder(int id)
+        {
+            return AssistantBase + Mathf.Clamp(id, 0, MaxAssistants);
+        }
+
+        /// <summary>
+        /// An options window, which sits above every assistant rather than just its
+        /// own. With several assistants each on its own canvas, one's speech bubble
+        /// would otherwise cover another's window -- and a window is something the
+        /// player opened deliberately, where a tip arrives by itself.
+        /// </summary>
+        public static int WindowOrder(int id)
+        {
+            return WindowBase + Mathf.Clamp(id, 0, MaxAssistants);
+        }
+
         public static Canvas CreateCanvas(GameObject host, int sortingOrder)
         {
             Canvas canvas = host.AddComponent<Canvas>();

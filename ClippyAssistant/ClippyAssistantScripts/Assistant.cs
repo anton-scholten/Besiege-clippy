@@ -15,20 +15,6 @@ namespace ClippyAssistant
     {
         public static Assistant Instance { get; private set; }
 
-        /// <summary>
-        /// Above Besiege's own canvases, so the assistant is never covered -- but
-        /// below 30000, which is the sorting order UnityEngine.UI.Dropdown hardcodes
-        /// for the canvas it puts a popup list on. Sitting *at* 30000 means the
-        /// options panel's animation list ties with the window it belongs to and
-        /// loses: invisible, and unclickable behind the window. Its blocker takes
-        /// one less (29999), so it still covers the panel and a click outside the
-        /// list closes it rather than landing on whatever is underneath.
-        ///
-        /// Besiege's own UI does not set a sorting order in code at all, so there is
-        /// nothing between here and there to collide with.
-        /// </summary>
-        private const int CanvasSortingOrder = 29000;
-
         private const float GreetDelay = 2.5f;
         private const float EventTipDelay = 1.2f;
         private const float EventCooldown = 30f;
@@ -151,10 +137,8 @@ namespace ClippyAssistant
             _voice.spatialBlend = 0f;
 
             // One canvas each, a step apart so that the newest assistant is the one
-            // in front when two of them are made to overlap. Still well below the
-            // 30000 a dropdown gives its popup; see CanvasSortingOrder.
-            UIBuilder.CreateCanvas(gameObject,
-                CanvasSortingOrder + Mathf.Clamp(_settings.Id, 0, 500));
+            // in front when two of them are made to overlap.
+            UIBuilder.CreateCanvas(gameObject, UIBuilder.AssistantOrder(_settings.Id));
             _view = new AssistantView(gameObject, _settings);
             _view.RemoveHint = IsPrimary
                 ? "Remove assistant\n(Ctrl+J to bring back)"
@@ -259,6 +243,49 @@ namespace ClippyAssistant
             _view.RefreshPanel();
         }
 
+        /// <summary>
+        /// The "+" in this assistant's own window: another one beside it, with its
+        /// settings. Every assistant can do this, added ones included -- an added
+        /// assistant is an ordinary assistant with a number, and nothing about
+        /// adding asks which it is.
+        ///
+        /// The refusal is the part worth handling. There is a ceiling, and chaining
+        /// adds is exactly how a player reaches it, so it is reached from a window
+        /// belonging to an added assistant more often than not. A line in a console
+        /// nobody has open reads as a dead button, so the assistant that was asked
+        /// says so itself, where the player is already looking.
+        /// </summary>
+        private void AddAnother()
+        {
+            if (Assistants.Add(_settings) != null)
+            {
+                return;
+            }
+            Show(new Tip(Assistants.Count >= Assistants.Limit
+                             ? "That's as many of us as this mod will run (" +
+                               Assistants.Limit + ")."
+                             : "I couldn't add another one. The console (Ctrl+K) " +
+                               "will say why.",
+                         Mood.Talk));
+        }
+
+        /// <summary>
+        /// Puts this assistant back the way it starts out: its corner, its
+        /// character, its size, its voice, its tips, and no message of its own.
+        ///
+        /// The opposite number to <see cref="Randomize"/>, and it goes about it the
+        /// same way -- settings first, then the character they name, then the view,
+        /// because the panel has to be refreshed against what actually loaded.
+        /// </summary>
+        public void Reset()
+        {
+            _settings.ResetToDefaults();
+            LoadCharacter(_settings.Character);
+            _view.ApplyScale();
+            _view.ApplyAnchor();
+            _view.RefreshPanel();
+        }
+
         /// <summary>Puts the character where its settings say, after a move.</summary>
         public void ApplyAnchor()
         {
@@ -306,14 +333,8 @@ namespace ClippyAssistant
                 LoadCharacter(folder);
             };
             _view.ReloadClicked = delegate { Reload(); };
-            _view.ResetPositionClicked = delegate
-            {
-                _settings.AnchorX = 0.9f;
-                _settings.AnchorY = 0.78f;
-                _settings.MarkDirty();
-                _view.ApplyAnchor();
-            };
-            _view.AddClicked = delegate { Assistants.Add(_settings); };
+            _view.ResetClicked = delegate { Reset(); };
+            _view.AddClicked = delegate { AddAnother(); };
             _view.RemoveOthersClicked = delegate { Assistants.RemoveAdded(); };
             _view.RandomizeClicked = delegate { Assistants.RandomizeAll(); };
 
@@ -342,10 +363,16 @@ namespace ClippyAssistant
         {
             CharacterPack pack = CharacterPack.Load(folder);
 
-            // Fall back to any installed pack rather than showing nothing at all.
+            // Fall back to any installed pack rather than showing nothing at all,
+            // trying the bundled one first. The default character is Clippy, who is
+            // not shipped with the mod, so this is the ordinary path on an install
+            // where nobody has run the fetch script -- and landing on the mod's own
+            // character is a better answer there than the first folder in the list.
             if (pack == null)
             {
                 List<string> installed = CharacterPack.ListInstalled();
+                installed.Remove(CharacterPack.BundledFolder);
+                installed.Insert(0, CharacterPack.BundledFolder);
                 for (int i = 0; i < installed.Count && pack == null; i++)
                 {
                     if (installed[i] != folder)
