@@ -247,19 +247,9 @@ namespace ClippyAssistant
                     s.AutoTips = cfg.GetBool("auto_tips", s.AutoTips);
                     s.CustomText = Unescape(cfg.GetString("custom_text", s.CustomText));
                     s.SoundVolume = cfg.GetFloat("sound_volume", s.SoundVolume);
-                    // "sound" was a separate on/off switch. It is gone, but a file
-                    // written while it was off means silence, and silence is what
-                    // its owner should still get.
-                    if (!cfg.GetBool("sound", true))
-                    {
-                        s.SoundVolume = 0f;
-                    }
                     s.TipInterval = cfg.GetFloat("tip_interval", s.TipInterval);
                     s.Scale = cfg.GetFloat("scale", s.Scale);
-                    // Defaults to the character's size, not to 1: "scale" used to
-                    // size both, so a settings file written before the split still
-                    // looks the way its owner left it.
-                    s.BubbleScale = cfg.GetFloat("bubble_scale", s.Scale);
+                    s.BubbleScale = cfg.GetFloat("bubble_scale", s.BubbleScale);
                     s.Animation = cfg.GetString("animation", s.Animation);
                     s.AnimationFrame = cfg.GetInt("animation_frame", s.AnimationFrame);
                     s.AnchorX = cfg.GetFloat("anchor_x", s.AnchorX);
