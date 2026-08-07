@@ -15,3 +15,9 @@ ClippyAssistant/ClippyAssistantScripts.dll
 ClippyAssistant/Characters/*/agent.js
 ClippyAssistant/Characters/*/map.png
 ClippyAssistant/Characters/*/sounds/
+
+# Character packs built from Besiege's own art (Spiderling's, not ours).
+# Built locally by tools/extract_besiege_art.py from the copy of the game the
+# player already owns; not redistributed with this mod.
+ClippyAssistant/Characters/Sheep/
+ClippyAssistant/Characters/Peasant/

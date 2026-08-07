@@ -370,10 +370,8 @@ namespace ClippyAssistant
 
             try
             {
-                // A pack in clippy.js format brings animations but no UI skin, so the
-                // bubble and buttons are borrowed from the default pack.
                 bool isAgent = AgentPack.Detect(dir);
-                pack.LoadSkin(dir, isAgent);
+                pack.LoadSkin(dir);
 
                 bool loaded = isAgent
                     ? AgentPack.Load(pack, dir, folder)
@@ -399,11 +397,22 @@ namespace ClippyAssistant
             return pack;
         }
 
-        /// <summary>Speech bubble, buttons and panel, with a fallback to the default pack.</summary>
-        private void LoadSkin(string dir, bool allowFallback)
+        /// <summary>
+        /// Speech bubble, buttons and panel, borrowing anything the pack does not
+        /// ship from the bundled one.
+        ///
+        /// Every pack, not only the clippy.js agents. A pack is allowed to be
+        /// nothing but animations -- that is what the format says, and what both
+        /// the agents and the packs built out of the game's own art are -- and the
+        /// three little icons in the speech bubble are not something a character
+        /// author should have to draw before their character works. Without this,
+        /// a pack missing them gets buttons lettered "OPTIONS" and "NEXT TIP"
+        /// instead, which is not a design, it is a fallback showing through.
+        /// </summary>
+        private void LoadSkin(string dir)
         {
             string fallbackDir = CharactersDir + "/" + BundledFolder;
-            bool useFallback = allowFallback && dir != fallbackDir;
+            bool useFallback = dir != fallbackDir;
 
             Bubble = LoadSkinTexture(dir, fallbackDir, useFallback, "bubble.png");
             Tail = LoadSkinTexture(dir, fallbackDir, useFallback, "tail.png");

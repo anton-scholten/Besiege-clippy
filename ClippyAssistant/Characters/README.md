@@ -21,6 +21,8 @@ Characters/
     idle.png  talk.png  greet.png ...   <- sprite sheets
     bubble.png  tail.png  button.png  button_hover.png  panel.png
     preview.png
+  Sheep/             <- built from your own Besiege install by tools/extract_besiege_art.py
+  Peasant/           <-   "
   your-character/
     ...
 ```
@@ -116,8 +118,66 @@ routines. It builds every sheet, the bubble skin, the icons and the
 `character.txt` in one pass, which makes iterating on poses much faster than
 redrawing frames by hand.
 
+**From the game's own art.** `tools/extract_besiege_art.py` builds the **Sheep**
+and **Peasant** packs by reading Besiege's level-editor entity thumbnails
+straight out of `sharedassets0.assets` and animating the still — see
+[The Sheep and the Peasant](#the-sheep-and-the-peasant).
+
 While iterating, use the **reload arrow** in the options window's top bar — it
 re-reads this folder without restarting the game.
+
+## The Sheep and the Peasant
+
+```sh
+python3 tools/extract_besiege_art.py            # both
+python3 tools/extract_besiege_art.py Sheep      # one
+python3 tools/extract_besiege_art.py --list     # what it would read
+```
+
+`tools/install.sh` runs this for you unless you pass `--no-game-art`. It needs
+`numpy` and `Pillow`, and your own Besiege install — set `BESIEGE_DIR` if it is
+not found automatically.
+
+**These packs are not in version control.** The art is Spiderling's, so it is not
+redistributed with this mod; it is cut out of the copy of the game you already
+own, which also means it matches whatever version you are running. If Besiege
+ever renames those textures the script says so instead of writing a broken pack.
+
+Besiege renders a thumbnail of every level-editor entity and ships it as a
+256×256 texture, cut out against transparency — a picture of the sheep, and of
+the peasant, needing no 3D. They come with a drop shadow, which the script
+removes: the shadow is pure black at alpha 64 while every pixel of the character
+is at 255, so it comes off on alpha alone. A shadow that squashes and spins along
+with the sheep is not a shadow.
+
+Every frame is that one still under an affine transform about the character's
+feet — scaled, squashed, tilted, turned. Nothing is redrawn:
+
+| state | what it does |
+| --- | --- |
+| `idle` | breathes, by getting fatter and shorter rather than by moving |
+| `talk` | bobs along with the words, twice a loop |
+| `greet` | drops in from above, lands hard, wobbles to a stop |
+| `idea` | ducks, then shoots up thin and tall |
+| `alert` | shakes flat out, fading as the fright wears off |
+| `celebrate` | two hops: stretched in the air, flattened on landing |
+| `sad` | wilts — leans over, settles, stays there |
+| `think` | rocks slowly from side to side |
+| `leave` | crouches, then screws itself into the floor and is gone |
+
+Turning about the feet is what makes it read as weight rather than as a picture
+being resized: squash it and it settles into the floor, stretch it and it reaches
+up, spin it and it topples.
+
+The cell size is not chosen in advance. Every frame is drawn on a canvas with
+room to spare, and then all of them are cropped together to the box the
+animations actually use — so the cell is as large as the highest hop needs and no
+larger, and `draw_width` / `draw_height` are worked back from the height the
+character should stand on screen. Add a wilder animation and the packs simply
+come out with a bigger cell.
+
+Neither pack ships bubble or button art, so both borrow the bundled Clippo pack's
+— the same thing the downloaded agents do.
 
 ## Using a clippy.js agent
 
@@ -233,8 +293,11 @@ leave = GoodBye
 The first entry that matches anything wins. Unmapped moods fall back to `idle`.
 
 Agents bring no speech-bubble or button art, so those are borrowed from the
-`Clippo/` pack in this folder. Keep that folder installed, or add your own
-`bubble.png` / `button.png` / `panel.png` to the agent's folder to override.
+`Clippo/` pack in this folder. That goes for any pack, not just agents: whatever
+a folder does not supply comes from `Clippo/`, so a pack can be nothing but
+animations and still get the three icons in its speech bubble. Keep that folder
+installed, or add your own `bubble.png` / `button.png` / `icon_next.png` and the
+rest to a character's own folder to override them.
 
 `Clippo/` is also where a missing character lands. An assistant asks for `Clippy`
 by default, and the mod does not ship him, so on an install where the agents have

@@ -13,6 +13,10 @@
 # individual agents. Those assets are Microsoft's Office Assistant artwork and
 # sounds; they are fetched to your machine and kept out of version control.
 #
+# It also builds the Sheep and Peasant packs out of this machine's own copy of
+# Besiege (see tools/extract_besiege_art.py). Pass --no-game-art to skip that.
+# The game's art is likewise kept out of version control.
+#
 # Set BESIEGE_DIR to point at your install if it is not auto-detected, e.g.
 #   BESIEGE_DIR="$HOME/.steam/steam/steamapps/common/Besiege" ./tools/install.sh
 
@@ -60,12 +64,14 @@ DEST="$MODS/$MOD_NAME"
 echo "Besiege:  $BESIEGE"
 echo "Mods dir: $MODS"
 
-# Agents are fetched by default; --no-agents opts out.
+# Agents are fetched and the game-art packs built by default; opt out per set.
 FETCH_AGENTS=1
+GAME_ART=1
 ARGS=()
 for arg in "$@"; do
     case "$arg" in
         --no-agents) FETCH_AGENTS=0 ;;
+        --no-game-art) GAME_ART=0 ;;
         *) ARGS+=("$arg") ;;
     esac
 done
@@ -155,6 +161,18 @@ if [[ $FETCH_AGENTS -eq 1 ]]; then
             echo "Agent download failed; the mod still works with its built-in character." >&2
     else
         echo "python3 not found; skipping agent download." >&2
+    fi
+fi
+
+# The sheep and the peasant, cut out of this machine's own copy of the game.
+# Needs numpy and Pillow; without them the rest of the mod is unaffected.
+if [[ $GAME_ART -eq 1 ]]; then
+    echo
+    if command -v python3 >/dev/null 2>&1; then
+        BESIEGE_DIR="$BESIEGE" python3 "$REPO_DIR/tools/extract_besiege_art.py" || \
+            echo "Could not build the Sheep and Peasant packs; the other characters are unaffected." >&2
+    else
+        echo "python3 not found; skipping the Sheep and Peasant packs." >&2
     fi
 fi
 

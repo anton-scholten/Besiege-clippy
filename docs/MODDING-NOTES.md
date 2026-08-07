@@ -315,6 +315,38 @@ For swappable character packs this mod reads PNGs with `ModIO.ReadAllBytes` and
 mod-list icon and workshop thumbnail still go through `<Resources>`, because the
 loader needs those before any mod code runs.
 
+## Reading the game's own art
+
+Besiege is Unity 5.4, and its release build strips the type trees out of the
+serialized files — so `.assets` files carry no self-description and anything
+reading them has to know the layout in advance. Two are worth knowing:
+
+- **The object table.** Header is big-endian (`metadataSize`, `fileSize`,
+  `version`, `dataOffset`, endianness byte); everything after it follows that
+  byte. Besiege's files are format **15**, where each type entry is a class id
+  plus a 16-byte hash (and a *second* 16-byte hash first when the class id is
+  negative, i.e. a MonoBehaviour), and each object entry is an aligned 8-byte path
+  id, `byteStart`, `byteSize`, `typeID`, a 2-byte class id, a 2-byte script type
+  index, and — only in 15 and 16 — a trailing `stripped` byte. Miss that byte and
+  the table reads as zero objects, which is what it looks like when it goes wrong.
+- **Texture2D**, class id 28: name, width, height, complete size, format, mip
+  count, two bools, align, image count, dimension, four ints of texture settings,
+  lightmap format, colour space, then the pixels — and after them a `StreamData`
+  record. Anything sizeable has an empty pixel block and a `StreamData` pointing
+  into the `.resS` beside the file, which is where the bytes really are.
+
+**The level editor's entity thumbnails are pictures of the entities.** Besiege
+ships a 256×256 texture per editor entity (`SheepV2`, `PeasantV2`, and so on),
+rendered against transparency — which makes them usable as 2D art without
+touching a mesh. They are drawn over a drop shadow, and the shadow separates
+perfectly: it is pure black at alpha 64, while every pixel of the entity is at
+alpha 255.
+
+`tools/extract_besiege_art.py` does both of the above. Note what it does *not*
+do: ship the result. The art is Spiderling's, so the packs it builds are
+gitignored and rebuilt from each player's own install — the same rule this repo
+applies to the Microsoft agents.
+
 ## UI layering
 
 Besiege's HUD and menus are uGUI **Screen Space - Overlay** canvases. Unity renders

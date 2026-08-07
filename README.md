@@ -14,6 +14,13 @@ An assistant asks for **Clippy** by default and gets him if you have fetched him
 until then it falls back to Clippo, which is why a fresh install shows a paperclip
 of its own drawing.
 
+Two more come from Besiege itself: a **Sheep** and a **Peasant**, cut out of the
+level editor's own entity thumbnails and animated entirely by squashing, tilting
+and spinning the still about the character's feet — the sheep breathes by getting
+fatter, hops when it has good news, and screws itself into the floor when you
+dismiss it. `tools/install.sh` builds them from your own copy of the game; see
+[The Sheep and the Peasant](ClippyAssistant/Characters/README.md#the-sheep-and-the-peasant).
+
 ```
 It looks like you're building a siege engine.
 Would you like help with that?
@@ -271,6 +278,23 @@ Two pack formats are supported, detected by what a folder contains:
   from the public repository to your machine, and `.gitignore` keeps them out of
   the repo so a published build does not redistribute them.
 
+Two of the packs are built rather than shipped or downloaded: the **Sheep** and
+the **Peasant** are read out of Besiege's own asset files, off this machine's
+install. The game renders a thumbnail of every level-editor entity, so a picture
+of each already exists, cut out against transparency and with a drop shadow that
+the script strips. Every animation frame is that one still under an affine
+transform about the character's feet — squash, stretch, tilt, spin — which is all
+the animation a sheep really needs.
+
+```sh
+python3 tools/extract_besiege_art.py        # needs numpy and Pillow
+```
+
+`./tools/install.sh` runs it by default (`--no-game-art` to skip). The art is
+Spiderling's, so `.gitignore` keeps it out of the repo on the same principle as
+the agents: everyone running this mod owns Besiege, and building the packs from
+their own copy also means the art matches the version they are playing.
+
 See [`ClippyAssistant/Characters/README.md`](ClippyAssistant/Characters/README.md)
 for both formats, including the mood-to-animation mapping and how to override it.
 
@@ -296,10 +320,11 @@ ClippyAssistant/                  the folder Besiege loads
     AssistantView.cs              character, speech bubble, options window
     Assistants.cs                 the only file that knows there are several
   Characters/Clippo/              the bundled character pack (art + character.txt)
+  Characters/Sheep|Peasant/       built from your own Besiege install, not shipped
   Tips/*.txt                      tip content
   Resources/                      mod list icon and workshop thumbnail
 tools/build.sh                    compiles the mod with Besiege's own compiler
-tools/                            art generator, agent fetcher, install script
+tools/                            art generator, asset extractor, agent fetcher, installer
 docs/MODDING-NOTES.md             notes on the Besiege modding API used here
 ```
 
