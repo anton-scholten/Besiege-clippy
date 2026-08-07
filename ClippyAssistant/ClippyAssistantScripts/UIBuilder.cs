@@ -285,6 +285,7 @@ namespace ClippyAssistant
         private static Sprite _reload;
         private static Sprite _recentre;
         private static Sprite _helpRing;
+        private static Sprite _die;
 
         /// <summary>
         /// The waste bin on the options window's top bar: handle, lid and a tapered
@@ -336,6 +337,16 @@ namespace ClippyAssistant
                 _helpRing = DrawIcon("HelpRingIcon", HelpRing);
             }
             return _helpRing;
+        }
+
+        /// <summary>A die, five up: leave it to chance.</summary>
+        public static Sprite DieSprite()
+        {
+            if (_die == null)
+            {
+                _die = DrawIcon("DieIcon", Die);
+            }
+            return _die;
         }
 
         /// <summary>Four arrows drawing in on the middle: put it back where it belongs.</summary>
@@ -458,6 +469,57 @@ namespace ClippyAssistant
             float across = Mathf.Abs(-(x - px) * ty + (y - py) * tx);
             return along >= 0f && along <= HeadLength &&
                    across <= HeadWidth * (1f - along / HeadLength);
+        }
+
+        // The die: a rounded square, drawn as a stroke turned inwards from its own
+        // outline, with the five face on it. Five reads as a die at this size where
+        // one or two could be anything.
+        private const float DieHalf = 0.44f;
+        private const float DieCorner = 0.14f;
+        private const float PipRadius = 0.075f;
+        private const float PipOffset = 0.19f;      // from the middle, along each axis
+
+        private static bool Die(float x, float y)
+        {
+            float edge = RoundedEdge(x, y, DieHalf, DieCorner);
+            if (edge <= 0f && edge >= -Stroke)
+            {
+                return true;
+            }
+            for (int i = -1; i <= 1; i++)
+            {
+                for (int j = -1; j <= 1; j++)
+                {
+                    // The five face: the four corners and the middle, and nothing on
+                    // the edges between them.
+                    if (i * j == 0 && (i != 0 || j != 0))
+                    {
+                        continue;
+                    }
+                    float dx = x - (0.5f + i * PipOffset);
+                    float dy = y - (0.5f + j * PipOffset);
+                    if (dx * dx + dy * dy <= PipRadius * PipRadius)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Signed distance to a rounded square centred on the icon: negative inside,
+        /// positive outside, zero on the outline. The same shape <see cref="KeyCapSprite"/>
+        /// draws, as a function rather than a texture.
+        /// </summary>
+        private static float RoundedEdge(float x, float y, float half, float radius)
+        {
+            float dx = Mathf.Abs(x - 0.5f) - (half - radius);
+            float dy = Mathf.Abs(y - 0.5f) - (half - radius);
+            float outside = Mathf.Sqrt(Mathf.Max(dx, 0f) * Mathf.Max(dx, 0f) +
+                                       Mathf.Max(dy, 0f) * Mathf.Max(dy, 0f));
+            float inside = Mathf.Min(Mathf.Max(dx, dy), 0f);
+            return outside + inside - radius;
         }
 
         // The dashed ring: a circle cut into equal sectors, drawn for the first

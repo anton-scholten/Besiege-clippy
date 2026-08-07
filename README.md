@@ -67,10 +67,58 @@ which animation it plays, and whether the assistant appears in menus / the
 builder / simulation independently.
 
 Its top bar carries the actions, each with a tooltip: on the left the **reload
-arrow** (re-reads characters and tips from disk) and the **four inward arrows**
+arrow** (re-reads characters and tips from disk), the **four inward arrows**
 (puts the assistant back in its corner if you have dragged it somewhere
-unhelpful); on the right the **bin**, which turns the assistant off altogether —
-`Ctrl+J` brings it back.
+unhelpful) and the **die**; on the right the **+**, which adds another assistant,
+and the **bin**.
+
+The **die** rolls every assistant at once — character, size, dialogue size,
+volume, tip interval, and where each one stands, scattered so they land clear of
+each other. It leaves alone the settings a roll would only spoil: where the
+assistant is allowed to appear (one that randomly switched itself off would read
+as broken, not random) and any message you have typed, which is yours rather than
+chance's. Roughly one assistant in four also comes out with an animation pinned.
+
+## More than one of them
+
+The **+** in any assistant's options window adds another, copying everything set
+in *that* window — character, size, tip interval, volume, the lot — and standing
+it somewhere else on screen. It looks for a spot clear of the assistants already
+out; if the screen is full it will overlap, because somewhere is better than
+nowhere.
+
+From then on the two are strangers. Each has its own character, its own settings,
+its own tips and its own timing, and each is configured from its own options
+window (numbered in the title bar, and cascaded so they do not open on top of
+each other). Up to twelve at once, and they all come back after a restart.
+
+While a numbered window is open, that assistant wears its number on its top-right
+corner, so it is obvious across a crowded screen which one the window in front of
+you is about to change. The original has no number and so wears nothing — it is
+the one left over when the others have owned up.
+
+The **bin** means the obvious thing in both cases, which is not quite the same
+thing:
+
+| | bin |
+| --- | --- |
+| the original | switches it off — `Ctrl+J` brings it back |
+| one you added | removes it, for good |
+
+Once there is more than one, a **red bin** appears beside it — that one clears out
+every assistant you have added and leaves the original. The other icons shuffle
+along a place to make room for it, and it goes away again with the last copy.
+Red because, unlike its white neighbour on the original, it is not a keypress
+away from being undone.
+
+An added assistant is undone by binning it, so it deletes its settings rather
+than hiding and quietly returning next launch. The original can always be
+recovered, which is why it is the one that cannot be deleted — there has to be a
+way back to an assistant.
+
+`Ctrl+J` and `Ctrl+L` act on all of them: the toggle makes them agree (all on
+unless any is on, then all off) rather than flipping each, since with some
+showing and some not there is no obvious answer to "toggle".
 
 The character and its speech bubble are sized separately, and neither multiplies
 the other — a large character with ordinary-sized text, or a small one with text
@@ -112,7 +160,10 @@ normal. `\n` gives you a line break, and the message survives a restart.
 
 Settings are stored under
 `Besiege_Data/Mods/Data/ClippyAssistant_<mod-id>/config/settings.txt`, and the
-same limits apply when editing that file by hand.
+same limits apply when editing that file by hand. Each assistant you add writes a
+`settings-2.txt`, `settings-3.txt` and so on beside it — those files *are* the
+record of which assistants exist, so deleting one removes that assistant and
+there is no separate list to get out of step with them.
 
 ## What it says, and when
 
@@ -233,6 +284,7 @@ ClippyAssistant/                  the folder Besiege loads
   ClippyAssistantScripts/*.cs     mod source
     UIFactory.cs                  the only file that talks to UI Factory 3
     AssistantView.cs              character, speech bubble, options window
+    Assistants.cs                 the only file that knows there are several
   Characters/Clippo/              default character pack (art + character.txt)
   Tips/*.txt                      tip content
   Resources/                      mod list icon and workshop thumbnail

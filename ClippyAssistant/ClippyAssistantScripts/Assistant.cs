@@ -60,6 +60,11 @@ namespace ClippyAssistant
         /// <summary>Whether the assistant was wanted on screen last frame.</summary>
         private bool _wasWanted;
         private bool _wantedKnown;
+        /// <summary>Set by the bin on an added assistant: go once the goodbye is done.</summary>
+        private bool _removeWhenGone;
+
+        /// <summary>The scene this assistant last caught up with; see Update.</summary>
+        private string _knownScene;
 
         // Tip scheduling. All times are unscaled: the game pauses time, we should not.
         private float _bubbleHideAt;
@@ -90,11 +95,48 @@ namespace ClippyAssistant
 
         // -- lifecycle ---------------------------------------------------------------
 
+        /// <summary>
+        /// Puts an assistant on a host object. The settings have to be handed over
+        /// before Awake runs -- AddComponent runs it there and then -- which is why
+        /// this exists rather than a plain AddComponent at the call site.
+        /// </summary>
+        public static Assistant CreateOn(GameObject host, AssistantSettings settings)
+        {
+            _pending = settings;
+            Assistant assistant = host.AddComponent<Assistant>();
+            _pending = null;
+            return assistant;
+        }
+
+        private static AssistantSettings _pending;
+
+        /// <summary>Its settings, and so its id. Never null once Awake has run.</summary>
+        public AssistantSettings Settings
+        {
+            get { return _settings; }
+        }
+
+        /// <summary>
+        /// The one that has always been there. It cannot be removed -- switched off,
+        /// but not deleted -- so there is always something for Ctrl+J to bring back.
+        /// </summary>
+        public bool IsPrimary
+        {
+            get { return _settings == null || _settings.Id == 0; }
+        }
+
+        public bool IsEnabled
+        {
+            get { return _settings != null && _settings.Enabled; }
+        }
+
         private void Awake()
         {
-            Instance = this;
-
-            _settings = AssistantSettings.Load();
+            _settings = _pending != null ? _pending : AssistantSettings.Load(0);
+            if (IsPrimary)
+            {
+                Instance = this;
+            }
             _tips = TipLibrary.Load();
 
             // Pick up Besiege's font, button animation and click sound before any
@@ -108,8 +150,15 @@ namespace ClippyAssistant
             _voice.loop = false;
             _voice.spatialBlend = 0f;
 
-            UIBuilder.CreateCanvas(gameObject, CanvasSortingOrder);
+            // One canvas each, a step apart so that the newest assistant is the one
+            // in front when two of them are made to overlap. Still well below the
+            // 30000 a dropdown gives its popup; see CanvasSortingOrder.
+            UIBuilder.CreateCanvas(gameObject,
+                CanvasSortingOrder + Mathf.Clamp(_settings.Id, 0, 500));
             _view = new AssistantView(gameObject, _settings);
+            _view.RemoveHint = IsPrimary
+                ? "Remove assistant\n(Ctrl+J to bring back)"
+                : "Remove this assistant\n(for good)";
             HookViewCallbacks();
 
             LoadCharacter(_settings.Character);
@@ -128,9 +177,109 @@ namespace ClippyAssistant
             {
                 _view.Destroy();
             }
+            Assistants.Unregister(this);
             if (Instance == this)
             {
                 Instance = null;
+            }
+        }
+
+        /// <summary>
+        /// Wipes this assistant's saved settings, so it does not come back. Called
+        /// on the way out; anything left dirty is deliberately not written.
+        /// </summary>
+        public void DeleteSettings()
+        {
+            if (_settings != null)
+            {
+                _settings.Delete();
+            }
+        }
+
+        /// <summary>
+        /// Sees this assistant out: it waves goodbye, and is gone for good once it
+        /// has. Does nothing to the original, which is switched off instead.
+        /// </summary>
+        public void RemoveMe()
+        {
+            if (IsPrimary)
+            {
+                return;
+            }
+            _removeWhenGone = true;
+            SetEnabled(false);
+        }
+
+        /// <summary>
+        /// Rolls this assistant's settings: a different character, a different size,
+        /// a different voice, a different way of animating.
+        ///
+        /// Not everything is rolled. Whether it appears in the menus, the builder or
+        /// simulation is left alone, because an assistant that randomly switches
+        /// itself off looks broken rather than random, and so is the message the
+        /// player typed themselves -- that is theirs, not chance's.
+        /// </summary>
+        public void Randomize()
+        {
+            List<string> installed = CharacterPack.ListInstalled();
+            if (installed.Count > 0)
+            {
+                _settings.Character = installed[UnityEngine.Random.Range(0, installed.Count)];
+            }
+
+            // Bands rather than the settings' hard limits: the limits reach sizes
+            // that fill the screen and intervals measured in hours, and a roll that
+            // can land there is a roll that mostly ruins the assistant.
+            _settings.Scale = UnityEngine.Random.Range(0.55f, 1.8f);
+            _settings.BubbleScale = UnityEngine.Random.Range(0.7f, 1.6f);
+            _settings.SoundVolume = UnityEngine.Random.Range(0f, 1f);
+            _settings.TipInterval = UnityEngine.Random.Range(20f, 240f);
+            _settings.AutoTips = UnityEngine.Random.value < 0.85f;
+            _settings.Animation = "";
+            _settings.AnimationFrame = 0;
+            _settings.MarkDirty();
+
+            // The new pack first: an animation is picked from the character that is
+            // actually going to play it.
+            LoadCharacter(_settings.Character);
+
+            if (_pack != null && UnityEngine.Random.value < 0.25f)
+            {
+                List<string> names = _pack.AnimationNames;
+                if (names.Count > 0)
+                {
+                    // Frame zero: held on repeat, never frozen. A single frame from a
+                    // random animation is usually a character mid-blink.
+                    _settings.Animation = names[UnityEngine.Random.Range(0, names.Count)];
+                }
+            }
+
+            _view.ApplyScale();
+            _view.ApplyAnchor();
+            _view.RefreshPanel();
+        }
+
+        /// <summary>Puts the character where its settings say, after a move.</summary>
+        public void ApplyAnchor()
+        {
+            if (_view != null)
+            {
+                _view.ApplyAnchor();
+            }
+        }
+
+        /// <summary>Switches it on or off, the way the hotkey and the bin do.</summary>
+        public void SetEnabled(bool enabled)
+        {
+            if (_settings == null || _settings.Enabled == enabled)
+            {
+                return;
+            }
+            _settings.Enabled = enabled;
+            _settings.MarkDirty();
+            if (!enabled && _view != null)
+            {
+                _view.SetPanelVisible(false);
             }
         }
 
@@ -164,12 +313,26 @@ namespace ClippyAssistant
                 _settings.MarkDirty();
                 _view.ApplyAnchor();
             };
+            _view.AddClicked = delegate { Assistants.Add(_settings); };
+            _view.RemoveOthersClicked = delegate { Assistants.RemoveAdded(); };
+            _view.RandomizeClicked = delegate { Assistants.RandomizeAll(); };
+
+            // The bin means two different things, because the two cases are not the
+            // same thing. Switching the original off leaves it recoverable with
+            // Ctrl+J -- there has to be a way back to an assistant. An added one has
+            // no such duty: the bin is how you undo having added it, and if it only
+            // hid, the settings file would sit there and it would be back next
+            // launch. It still says goodbye on the way out.
             _view.HideClicked = delegate
             {
-                _settings.Enabled = false;
-                _settings.MarkDirty();
                 _view.SetPanelVisible(false);
-                Log.Console("Assistant turned off. Press Ctrl+J to bring it back.");
+                if (IsPrimary)
+                {
+                    SetEnabled(false);
+                    Log.Console("Assistant turned off. Press Ctrl+J to bring it back.");
+                    return;
+                }
+                RemoveMe();
             };
         }
 
@@ -232,6 +395,9 @@ namespace ClippyAssistant
         public void Reload()
         {
             _tips = TipLibrary.Load();
+            // Off disk, not out of the cache -- re-reading it is the whole point.
+            // Other assistants keep the pack they are holding until they reload too.
+            CharacterPack.ClearCache();
             LoadCharacter(_settings.Character);
             _view.SetPanelVisible(false);
             Log.Console("Reloaded character pack and tips.");
@@ -702,10 +868,21 @@ namespace ClippyAssistant
 
             _fallbackEventSystem = UIBuilder.EnsureEventSystem(_fallbackEventSystem);
 
-            // Only fires when the scene changed. Starting the simulation is not a
-            // change of place, so the assistant carries on across it untouched.
-            if (GameContext.Refresh())
+            // One assistant asks the question for all of them -- GameContext reports
+            // a change only to the first caller after it happens, so several of them
+            // asking would mean all but one never hearing about it. Each then decides
+            // for itself whether it has caught up, which is also what makes an
+            // assistant created mid-level start out already up to date.
+            //
+            // Starting the simulation is not a change of place, so the assistant
+            // carries on across it untouched.
+            if (IsPrimary)
             {
+                GameContext.Refresh();
+            }
+            if (_knownScene != GameContext.SceneName)
+            {
+                _knownScene = GameContext.SceneName;
                 OnSceneChanged();
             }
 
@@ -715,14 +892,30 @@ namespace ClippyAssistant
             _topics.Decay(Time.unscaledDeltaTime);
             _watch.Poll(Now, GameContext.Simulating, GameContext.SceneName, _topics, QueueEventTip);
 
-            HandleHotkeys();
+            if (IsPrimary)
+            {
+                HandleHotkeys();
+            }
 
             bool wanted = _settings.Enabled && _pack != null &&
                           GameContext.VisibleIn(GameContext.Current, _settings);
             UpdateTransition(wanted);
 
+            // An added assistant that has been binned leaves once it has finished
+            // waving. Nothing below this line will run again for it.
+            if (_removeWhenGone && !wanted && _transition == Settled)
+            {
+                Assistants.Remove(this);
+                return;
+            }
+
             // Still drawn while it is leaving: that is the whole point of a goodbye.
             _view.SetVisible(wanted || _transition == Leaving);
+
+            // Cheap, and it early-outs unless the answer changed: the count moves
+            // when any assistant is added or removed, including by another
+            // assistant's window, and this one's top bar has to keep up.
+            _view.SetHasOthers(Assistants.Count > 1);
 
             if (wanted || _transition == Leaving)
             {
@@ -888,18 +1081,25 @@ namespace ClippyAssistant
             }
         }
 
+        /// <summary>
+        /// The hotkeys are the game's, not one assistant's, so the primary reads them
+        /// once on everybody's behalf and acts on the whole lot. Several assistants
+        /// each reading the same key would each act on themselves, which for the
+        /// toggle means inverting whatever pattern of on and off happened to exist.
+        /// </summary>
         private void HandleHotkeys()
         {
             if (ModKeyBindings.TogglePressed())
             {
-                _settings.Enabled = !_settings.Enabled;
-                _settings.MarkDirty();
-                Log.Console("Assistant " + (_settings.Enabled ? "enabled." : "disabled."));
+                bool enable = !Assistants.AnyEnabled();
+                Assistants.SetAllEnabled(enable);
+                Log.Console("Assistant" + (Assistants.Count == 1 ? " " : "s ") +
+                            (enable ? "enabled." : "disabled."));
             }
 
-            if (_settings.Enabled && ModKeyBindings.NextTipPressed())
+            if (ModKeyBindings.NextTipPressed())
             {
-                NextTip();
+                Assistants.AskAllForTip();
             }
         }
     }

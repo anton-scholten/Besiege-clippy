@@ -732,6 +732,22 @@ backs tooltips, which float over whatever is behind them. Put an `Image` in that
 colour on `Dropdown.template` itself — the template is what each popup is cloned
 from, so it is set once and it sits behind everything the list draws.
 
+**Several copies of the same overlay**: give each its own canvas one sorting
+order apart, and watch for the shared state that only worked because there was
+one of everything. Two caught this mod out. A "did the scene change?" helper that
+answers by comparing against a stored value answers **the first caller only** —
+every other copy is told nothing changed and never catches up; have one of them
+ask and let each compare against what it last saw. And a hotkey read
+per-instance is acted on per-instance, so a toggle inverts whatever pattern of on
+and off happens to exist rather than doing anything a player would predict —
+read it once, act on all.
+
+Loading is the other cost: two assistants wearing the same character meant
+reading the same megabyte sprite sheet twice, plus the transparent-pixel repaint
+each time. A cache keyed by folder fixes it, and is safe here only because
+nothing ever destroys a pack's textures — check that before sharing them, since
+one `Destroy` would blank the character for everyone else holding it.
+
 **Keep your canvas below sorting order 30000 if you use a dropdown.**
 `UnityEngine.UI.Dropdown.Show` puts the popup list on its own canvas with
 `overrideSorting = true` and `sortingOrder = 30000`, hardcoded — and the blocker

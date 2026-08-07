@@ -62,6 +62,11 @@ namespace ClippyAssistant
         private const float WindowWidth = 470f;
         private const float WindowPadding = 16f;
         private const float TopBarHeight = 50f;
+        /// <summary>How far each assistant's window opens from the one before it.</summary>
+        private const float WindowCascade = 34f;
+        /// <summary>The number badge on a numbered assistant's corner.</summary>
+        private const float BadgeSize = 34f;
+        private const int BadgeFontSize = 20;
         /// <summary>
         /// How much of a top-bar button its icon covers. Measured off the close
         /// button: its X stands about 40 pixels tall on a button of 99.
@@ -103,8 +108,21 @@ namespace ClippyAssistant
         public Action ReloadClicked;
         public Action ResetPositionClicked;
         public Action HideClicked;
-        /// <summary>The top bar's "+". Nothing is hung off it yet.</summary>
+        /// <summary>The top bar's "+": another assistant, like this one.</summary>
         public Action AddClicked;
+
+        /// <summary>The red bin: clear out every assistant that was added.</summary>
+        public Action RemoveOthersClicked;
+
+        /// <summary>The die: settle every assistant's settings by chance.</summary>
+        public Action RandomizeClicked;
+
+        /// <summary>
+        /// What the bin says it will do. Set by the assistant before the window is
+        /// built, because switching the original off and deleting a copy are not the
+        /// same act and should not claim to be.
+        /// </summary>
+        public string RemoveHint = "Remove assistant\n(Ctrl+J to bring back)";
         public Action SettingsChanged;
 
         // -- hierarchy ---------------------------------------------------------------
@@ -115,6 +133,10 @@ namespace ClippyAssistant
         private RectTransform _root;
         private RectTransform _character;
         private RawImage[] _overlays = new RawImage[0];
+
+        /// <summary>The assistant's number, while its own options window is open.</summary>
+        private RectTransform _numberBadge;
+        private Image _badgeBackground;
 
         private RectTransform _bubble;
         private Text _bubbleText;
@@ -140,6 +162,14 @@ namespace ClippyAssistant
 
         private RectTransform _window;
         private RectTransform _content;
+
+        // The top bar's right-hand group, which re-flows; see LayoutTopBarButtons.
+        private Transform _topBar;
+        private RectTransform _closeButton;
+        private RectTransform _binButton;
+        private RectTransform _binAllButton;
+        private RectTransform _addButton;
+        private bool _hasOthers;
         private Toggle _menusToggle;
         private Toggle _builderToggle;
         private Toggle _simulationToggle;
@@ -250,6 +280,7 @@ namespace ClippyAssistant
                 UIBuilder.SetSize(_root, 0f, 0f);
 
                 BuildCharacter();
+                BuildNumberBadge();
                 BuildBubble();
 
                 ApplyAnchor();
@@ -559,6 +590,100 @@ namespace ClippyAssistant
             return image;
         }
 
+        /// <summary>
+        /// The assistant's number, on its top-right corner, shown only while its own
+        /// options window is open.
+        ///
+        /// With several assistants out and their windows looking alike, the window
+        /// says which one it belongs to (its title is numbered) but the assistant
+        /// does not -- so opening a window points at the character it will change.
+        /// The original has no number and so gets no badge: it is the one that is
+        /// left when the numbered ones have identified themselves.
+        /// </summary>
+        private void BuildNumberBadge()
+        {
+            if (_settings.Id == 0 || _character == null)
+            {
+                return;
+            }
+
+            RectTransform rect = UIBuilder.CreateRect("Number", _character);
+            rect.anchorMin = rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            UIBuilder.SetSize(rect, BadgeSize, BadgeSize);
+            rect.anchoredPosition = Vector2.zero;
+
+            // Besiege's own panel, so the badge is made of the same thing the window
+            // is. Its colour is taken from the window itself when the badge is shown
+            // -- see MatchWindowTint -- and until then the prefab's own is already
+            // the right family.
+            GameObject panel = UIF.Spawn(UIF.PanelPrefab, rect);
+            Image background = panel != null ? panel.GetComponent<Image>() : null;
+            if (background == null)
+            {
+                background = rect.gameObject.AddComponent<Image>();
+                background.color = Besiege.UI.Consts.C_BG_BLACK;
+            }
+            else
+            {
+                UIF.Stretch(UIF.Rect(panel), 0f, 0f);
+            }
+            background.raycastTarget = false;
+            _badgeBackground = background;
+
+            Text label = UIF.Caption(UIF.Spawn(UIF.TextPrefab, rect),
+                                     _settings.Id.ToString(), BadgeFontSize,
+                                     TextAnchor.MiddleCenter);
+            if (label != null)
+            {
+                label.raycastTarget = false;
+                UIF.Stretch(label.rectTransform, 0f, 0f);
+            }
+
+            _numberBadge = rect;
+            _numberBadge.gameObject.SetActive(PanelVisible);
+            MatchWindowTint();
+        }
+
+        /// <summary>
+        /// Paints the badge the colour of the options window, transparency included.
+        ///
+        /// Read off the window rather than named as a constant: the window is a
+        /// UIFactory prefab, its shade is whatever that prefab was authored with, and
+        /// a number copied out of the palette by hand would be a guess that stops
+        /// matching the day the prefab changes. The badge is only ever on screen
+        /// while the window is, so there is always something to read it from.
+        /// </summary>
+        private void MatchWindowTint()
+        {
+            if (_badgeBackground == null || _window == null)
+            {
+                return;
+            }
+            Image source = _window.GetComponent<Image>();
+            if (source == null)
+            {
+                // The frame may be a child rather than the window object itself.
+                // The top bar is a different shade, so it is not the one to copy.
+                Transform topBar = _window.FindChild("TopBar");
+                Image[] images = _window.GetComponentsInChildren<Image>(true);
+                for (int i = 0; i < images.Length && source == null; i++)
+                {
+                    Image candidate = images[i];
+                    if (candidate == null || candidate.transform == _window ||
+                        (topBar != null && candidate.transform.IsChildOf(topBar)))
+                    {
+                        continue;
+                    }
+                    source = candidate;
+                }
+            }
+            if (source != null)
+            {
+                _badgeBackground.color = source.color;
+            }
+        }
+
         /// <summary>Tears down everything, including the options window.</summary>
         public void Destroy()
         {
@@ -586,6 +711,8 @@ namespace ClippyAssistant
             }
             _root = null;
             _character = null;
+            _numberBadge = null;
+            _badgeBackground = null;
             _overlays = new RawImage[0];
             _bubble = null;
             _bubbleText = null;
@@ -698,6 +825,13 @@ namespace ClippyAssistant
             {
                 _bubble.localScale = Vector3.one * (Mathf.Max(0.1f, _settings.BubbleScale) / character);
                 LayoutBubble();
+            }
+
+            // Likewise the number: it is a label on the assistant, not part of it,
+            // and a small assistant should not come with a number too small to read.
+            if (_numberBadge != null)
+            {
+                _numberBadge.localScale = Vector3.one / character;
             }
         }
 
@@ -1234,6 +1368,15 @@ namespace ClippyAssistant
                 BuildWindow();
             }
             PanelVisible = visible && _window != null;
+            if (_numberBadge != null)
+            {
+                _numberBadge.gameObject.SetActive(PanelVisible);
+                if (PanelVisible)
+                {
+                    // The window may only just have been built.
+                    MatchWindowTint();
+                }
+            }
             if (_window != null)
             {
                 _window.gameObject.SetActive(PanelVisible);
@@ -1259,6 +1402,12 @@ namespace ClippyAssistant
             _window = UIF.Rect(window);
             _window.anchorMin = _window.anchorMax = new Vector2(0.5f, 0.5f);
             _window.pivot = new Vector2(0.5f, 0.5f);
+
+            // Cascaded rather than stacked. Every window opens in the middle of the
+            // screen, so with several assistants open at once the one underneath
+            // would be invisible and unreachable. They are draggable from here.
+            float step = (_settings.Id % 7) * WindowCascade;
+            _window.anchoredPosition = new Vector2(step, -step);
 
             // The prefab's scroll view is not needed -- the window is sized to its
             // contents -- and leaving it in place would clip and scroll the rows.
@@ -1506,10 +1655,13 @@ namespace ClippyAssistant
             // moving it to the end changes only that.
             topBar.SetAsLastSibling();
 
+            // Numbered past the first, so that two windows open at once say which
+            // assistant each belongs to.
             Transform title = topBar.FindChild("Text");
             if (title != null)
             {
-                UIF.Caption(title.gameObject, BesiegeSkin.Caption("Assistant"), TitleFontSize,
+                string name = _settings.Id == 0 ? "Assistant" : "Assistant " + _settings.Id;
+                UIF.Caption(title.gameObject, BesiegeSkin.Caption(name), TitleFontSize,
                             TextAnchor.MiddleCenter);
             }
 
@@ -1522,21 +1674,39 @@ namespace ClippyAssistant
             UIF.OnClick(close.gameObject, delegate { SetPanelVisible(false); });
             AddTooltip(topBar, closeRect, "Close");
 
-            // Turning the assistant off and the spare button live up here beside the
-            // close button rather than down among the rows: they act on the assistant
-            // as a whole, the way closing does, not on a setting.
-            RectTransform bin = AddTopBarButton(topBar, closeRect, 1, "TurnOff",
-                                                UIBuilder.TrashSprite(), delegate
+            // These live up here beside the close button rather than down among the
+            // rows: they act on the assistant as a whole, the way closing does, not
+            // on a setting. Slots are counted leftwards from the X and assigned in
+            // LayoutTopBarButtons, because the row re-flows -- see there.
+            _closeButton = closeRect;
+            _topBar = topBar;
+
+            _binButton = AddTopBarButton(topBar, closeRect, 1, "TurnOff",
+                                         UIBuilder.TrashSprite(), delegate
             {
                 if (HideClicked != null) { HideClicked(); }
             });
-            AddTooltip(topBar, bin, "Remove assistant\n(Ctrl+J to bring back)");
+            AddTooltip(topBar, _binButton, RemoveHint);
 
-            AddTopBarButton(topBar, closeRect, 2, "Add", UIBuilder.PlusSprite(),
-                            delegate
+            // The same bin again, in the red the close button letters its X with, for
+            // clearing out every assistant that was added. It is only there while
+            // there is something for it to clear.
+            _binAllButton = AddTopBarButton(topBar, closeRect, 1, "RemoveOthers",
+                                            UIBuilder.TrashSprite(), DangerTint(closeRect),
+                                            delegate
+            {
+                if (RemoveOthersClicked != null) { RemoveOthersClicked(); }
+            });
+            AddTooltip(topBar, _binAllButton, "Remove every assistant\nexcept the original");
+
+            _addButton = AddTopBarButton(topBar, closeRect, 2, "Add",
+                                         UIBuilder.PlusSprite(), delegate
             {
                 if (AddClicked != null) { AddClicked(); }
             });
+            AddTooltip(topBar, _addButton, "Add another assistant\nlike this one");
+
+            LayoutTopBarButtons();
 
             // The other corner, away from the three that act on the assistant
             // itself: these two act on what it is made of and where it stands.
@@ -1553,6 +1723,79 @@ namespace ClippyAssistant
                 if (ResetPositionClicked != null) { ResetPositionClicked(); }
             });
             AddTooltip(topBar, recentre, "Move the assistant\nback to its corner");
+
+            RectTransform die = AddTopBarButton(topBar, closeRect, -3, "Randomize",
+                                                UIBuilder.DieSprite(), delegate
+            {
+                if (RandomizeClicked != null) { RandomizeClicked(); }
+            });
+            AddTooltip(topBar, die, "Randomise every\nassistant's settings");
+        }
+
+        /// <summary>
+        /// Whether this assistant has company. The button that clears the others out
+        /// exists only while they do, so this re-flows the right-hand group.
+        /// </summary>
+        public void SetHasOthers(bool hasOthers)
+        {
+            if (_hasOthers == hasOthers)
+            {
+                return;
+            }
+            _hasOthers = hasOthers;
+            LayoutTopBarButtons();
+        }
+
+        /// <summary>
+        /// Deals out the right-hand group's places, nearest the close button first.
+        /// The order is fixed -- clear-all, bin, add -- and only whether the first of
+        /// them is dealt in at all changes, so the icons keep their spacing and the
+        /// two that stay simply shuffle along one place.
+        /// </summary>
+        private void LayoutTopBarButtons()
+        {
+            if (_closeButton == null)
+            {
+                return;
+            }
+            int slot = 1;
+            if (_binAllButton != null)
+            {
+                _binAllButton.gameObject.SetActive(_hasOthers);
+                if (_hasOthers)
+                {
+                    PlaceTopBarButton(_topBar, _closeButton, _binAllButton, slot++);
+                    FollowWithTooltip(_binAllButton);
+                }
+            }
+            if (_binButton != null)
+            {
+                PlaceTopBarButton(_topBar, _closeButton, _binButton, slot++);
+                FollowWithTooltip(_binButton);
+            }
+            if (_addButton != null)
+            {
+                PlaceTopBarButton(_topBar, _closeButton, _addButton, slot++);
+                FollowWithTooltip(_addButton);
+            }
+        }
+
+        /// <summary>
+        /// The red Besiege letters the close button's X in, read off that X rather
+        /// than mixed here: it is the game's own colour for "this one is different",
+        /// and one place decides what that is.
+        /// </summary>
+        private static Color DangerTint(RectTransform close)
+        {
+            if (close != null)
+            {
+                Text glyph = close.GetComponentInChildren<Text>(true);
+                if (glyph != null)
+                {
+                    return glyph.color;
+                }
+            }
+            return new Color(0.85f, 0.25f, 0.28f, 1f);
         }
 
         /// <summary>
@@ -1744,6 +1987,20 @@ namespace ClippyAssistant
         private RectTransform AddTopBarButton(Transform topBar, RectTransform close, int slot,
                                               string name, Sprite icon, Action onClick)
         {
+            return AddTopBarButton(topBar, close, slot, name, icon, Color.white, onClick);
+        }
+
+        /// <param name="tint">
+        /// The icon's colour. White for all but one of them, like the close button
+        /// beside them: turning an assistant off is a keypress away from being undone,
+        /// and a lone red icon in Besiege's top bar reads as an error rather than as a
+        /// warning. The one that clears out every added assistant is the exception --
+        /// that one is not undoable, and says so.
+        /// </param>
+        private RectTransform AddTopBarButton(Transform topBar, RectTransform close, int slot,
+                                              string name, Sprite icon, Color tint,
+                                              Action onClick)
+        {
             if (close == null || icon == null)
             {
                 return null;
@@ -1754,11 +2011,7 @@ namespace ClippyAssistant
                 return null;
             }
             button.name = name;
-            // White, like the close button beside it. Marking the bin out in red was
-            // tempting, but turning the assistant off is a keypress away from being
-            // undone (Ctrl+J), and a lone red icon in Besiege's top bar reads as an
-            // error rather than as a warning.
-            Image face = SetIcon(button, icon, Color.white);
+            Image face = SetIcon(button, icon, tint);
 
             Rect closeBox = LocalBox(close, topBar);
             float side = Mathf.Min(closeBox.width, closeBox.height) * TopBarIconFraction;
@@ -1776,15 +2029,35 @@ namespace ClippyAssistant
             }
             UIF.OnClick(button, onClick);
 
+            RectTransform rect = UIF.Rect(button);
+            PlaceTopBarButton(topBar, close, rect, slot);
+            return rect;
+        }
+
+        /// <summary>
+        /// Puts a top-bar button in its place. Separate from making it, because the
+        /// right-hand group re-flows: the button that clears out added assistants is
+        /// only there while there are any, and the rest shuffle along when it comes
+        /// and goes.
+        /// </summary>
+        private void PlaceTopBarButton(Transform topBar, RectTransform close,
+                                       RectTransform rect, int slot)
+        {
+            if (rect == null || close == null)
+            {
+                return;
+            }
+            Rect closeBox = LocalBox(close, topBar);
+            float side = Mathf.Min(closeBox.width, closeBox.height) * TopBarIconFraction;
+
             // Spaced by the icons rather than by the close button's slot. That slot
             // is generous -- it holds a letter with room around it -- and stepping by
-            // its full width left the three icons strung out across the bar instead
-            // of grouped in the corner. The button is made as wide as the step, so
+            // its full width left the icons strung out across the bar instead of
+            // grouped in the corner. The button is made as wide as the step, so
             // neighbours meet exactly and no two of them want the same click; it
-            // keeps the close button's height so that all three buttons have their
-            // bottom edge in the same place, and so do the tooltips hanging off them.
+            // keeps the close button's height so that every button has its bottom
+            // edge in the same place, and so do the tooltips hanging off them.
             float step = side * (1f + TopBarIconSpacing);
-            RectTransform rect = UIF.Rect(button);
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(step, closeBox.height);
 
@@ -1792,7 +2065,7 @@ namespace ClippyAssistant
             {
                 rect.anchorMin = rect.anchorMax = close.anchorMin;
                 CentreAt(rect, closeBox.center - new Vector2(slot * step, 0f));
-                return rect;
+                return;
             }
 
             // The other corner. Anchored to the left edge so it stays there when the
@@ -1801,7 +2074,7 @@ namespace ClippyAssistant
             RectTransform bar = topBar as RectTransform;
             if (bar == null)
             {
-                return rect;
+                return;
             }
             Rect barBox = bar.rect;
 
@@ -1824,7 +2097,29 @@ namespace ClippyAssistant
             CentreAt(rect, new Vector2(
                 barBox.xMin + inkGap + side * 0.5f + step * (-slot - 1),
                 closeBox.center.y));
-            return rect;
+        }
+
+        /// <summary>
+        /// Moves a button's tooltip back under it.
+        ///
+        /// The panel is not a child of the button -- it cannot be, or the button's
+        /// hover animation would scale it -- so it does not follow when the button
+        /// moves. Anything that re-places a button has to re-place this too, or the
+        /// row shuffles along and the tooltips stay pointing at where things used to
+        /// be. The handler on the button knows which panel is its own.
+        /// </summary>
+        private static void FollowWithTooltip(RectTransform button)
+        {
+            if (button == null)
+            {
+                return;
+            }
+            Besiege.UI.Bridge.Tooltip tip =
+                button.GetComponent<Besiege.UI.Bridge.Tooltip>();
+            if (tip != null && tip.TooltipParent != null)
+            {
+                PlaceTooltip(tip.TooltipParent, button);
+            }
         }
 
         /// <summary>A rect's box, in some ancestor's local space, ignoring its children.</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 
@@ -17,6 +18,20 @@ namespace ClippyAssistant
         // root, which does not necessarily exist before a mod first writes to it.
         private const string DirName = "config";
         private const string FileName = DirName + "/settings.txt";
+        private const string ExtraPrefix = DirName + "/settings-";
+
+        /// <summary>
+        /// Which assistant these settings belong to. Zero is the one that has always
+        /// been there and keeps the original file name; every assistant added since
+        /// gets a number and a file of its own, so each is customised on its own and
+        /// they all come back after a restart.
+        /// </summary>
+        public int Id;
+
+        private string Path
+        {
+            get { return Id == 0 ? FileName : ExtraPrefix + Id + ".txt"; }
+        }
 
         // Hard limits, as opposed to the narrower ranges the options panel's
         // sliders span. A slider has to trade reach for precision, so it covers
@@ -111,14 +126,89 @@ namespace ClippyAssistant
             _dirty = true;
         }
 
-        public static AssistantSettings Load()
+        /// <summary>
+        /// The ids that have a settings file, lowest first, always including 0.
+        ///
+        /// The files are the roster: there is no separate list of which assistants
+        /// exist, because a list and a set of files can disagree, and then either an
+        /// assistant comes back without its settings or settings linger with no
+        /// assistant to own them.
+        /// </summary>
+        public static List<int> Saved()
         {
-            AssistantSettings s = new AssistantSettings();
+            List<int> ids = new List<int>();
+            ids.Add(0);
             try
             {
-                if (Modding.ModIO.ExistsFile(FileName, true))
+                if (!Modding.ModIO.ExistsDirectory(DirName, true))
                 {
-                    TextConfig cfg = TextConfig.Parse(Modding.ModIO.ReadAllText(FileName, true));
+                    return ids;
+                }
+                string[] files = Modding.ModIO.GetFiles(DirName, "settings-*.txt", true);
+                for (int i = 0; i < files.Length; i++)
+                {
+                    // Whatever the search pattern matched, take only what this wrote:
+                    // "settings-<number>.txt", and nothing else in the folder.
+                    string name = TextConfig.FileName(files[i]);
+                    const string head = "settings-";
+                    const string tail = ".txt";
+                    if (!name.StartsWith(head) || !name.EndsWith(tail) ||
+                        name.Length <= head.Length + tail.Length)
+                    {
+                        continue;
+                    }
+                    string digits = name.Substring(
+                        head.Length, name.Length - head.Length - tail.Length);
+                    int id;
+                    if (int.TryParse(digits, out id) && id > 0 && !ids.Contains(id))
+                    {
+                        ids.Add(id);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not list the assistants' settings: " + e.Message);
+            }
+            ids.Sort();
+            return ids;
+        }
+
+        /// <summary>Everything the player can set, copied onto a new assistant.</summary>
+        public AssistantSettings CopyFor(int id)
+        {
+            AssistantSettings copy = (AssistantSettings)MemberwiseClone();
+            copy.Id = id;
+            copy._dirty = true;
+            return copy;
+        }
+
+        /// <summary>Forgets an assistant, so that it does not come back next launch.</summary>
+        public void Delete()
+        {
+            _dirty = false;
+            try
+            {
+                if (Modding.ModIO.ExistsFile(Path, true))
+                {
+                    Modding.ModIO.DeleteFile(Path, true);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not delete " + Path + ": " + e.Message);
+            }
+        }
+
+        public static AssistantSettings Load(int id)
+        {
+            AssistantSettings s = new AssistantSettings();
+            s.Id = id;
+            try
+            {
+                if (Modding.ModIO.ExistsFile(s.Path, true))
+                {
+                    TextConfig cfg = TextConfig.Parse(Modding.ModIO.ReadAllText(s.Path, true));
                     s.Enabled = cfg.GetBool("enabled", s.Enabled);
                     s.Character = cfg.GetString("character", s.Character);
                     s.ShowInMenus = cfg.GetBool("show_in_menus", s.ShowInMenus);
@@ -203,7 +293,7 @@ namespace ClippyAssistant
                 {
                     Modding.ModIO.CreateDirectory(DirName, true);
                 }
-                Modding.ModIO.WriteAllText(FileName, sb.ToString(), true);
+                Modding.ModIO.WriteAllText(Path, sb.ToString(), true);
             }
             catch (Exception e)
             {

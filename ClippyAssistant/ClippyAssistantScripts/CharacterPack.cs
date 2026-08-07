@@ -318,7 +318,46 @@ namespace ClippyAssistant
 
         // -- loading -----------------------------------------------------------------
 
+        /// <summary>
+        /// Packs already read from disk, by folder name.
+        ///
+        /// Two assistants wearing the same character should not mean two copies of
+        /// the same sprite sheet: Clippy's is over a megabyte, and the transparent-
+        /// pixel repaint it needs takes the best part of a tenth of a second. A pack
+        /// is only read here and never written to after loading, so one is safely
+        /// shared by however many assistants want it. <see cref="ClearCache"/>
+        /// empties it, which is what makes the reload button reload anything.
+        /// </summary>
+        private static readonly Dictionary<string, CharacterPack> Cache =
+            new Dictionary<string, CharacterPack>();
+
+        /// <summary>Drops the cache, so the next load comes off disk again.</summary>
+        public static void ClearCache()
+        {
+            Cache.Clear();
+        }
+
         public static CharacterPack Load(string folder)
+        {
+            if (folder == null)
+            {
+                return null;
+            }
+            CharacterPack cached;
+            if (Cache.TryGetValue(folder, out cached))
+            {
+                return cached;
+            }
+
+            CharacterPack loaded = Read(folder);
+            if (loaded != null)
+            {
+                Cache[folder] = loaded;
+            }
+            return loaded;
+        }
+
+        private static CharacterPack Read(string folder)
         {
             string dir = CharactersDir + "/" + folder;
 

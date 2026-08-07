@@ -12,8 +12,6 @@ namespace ClippyAssistant
     /// </summary>
     public class ClippyMod : Modding.ModEntryPoint
     {
-        private const string HostName = "ClippyAssistant";
-
         public override void OnLoad()
         {
             // Guard against a second load (e.g. after a mod reload) leaving two
@@ -24,9 +22,10 @@ namespace ClippyAssistant
                 return;
             }
 
-            GameObject host = new GameObject(HostName);
-            Object.DontDestroyOnLoad(host);
-            host.AddComponent<Assistant>();
+            // However many the player had: one to begin with, and any they have
+            // added since. Each has its own settings file, and those files are the
+            // record of who exists.
+            Assistants.RestoreAll();
 
             Log.Info("Loaded. Ctrl+J toggles the assistant, Ctrl+L asks for a tip, " +
                      "right-click it for options.");
