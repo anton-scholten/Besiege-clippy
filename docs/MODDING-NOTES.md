@@ -804,6 +804,33 @@ a hand-mixed panel never looked transparent enough.
   wrong size next to the game's own.
 - The `Window` prefab's scroll view can be deleted if the window is sized to its
   contents; its `TopBar` keeps working, drag included.
+- **The press animation eats clicks at a control's edge.**
+  `Besiege.UI.Bridge.ScaleAnimation` writes `Target.localScale`, and on UIFactory's
+  buttons `Target` is the control's own RectTransform — which is also what the
+  raycaster tests. Pressing shrinks the click target out from under the pointer,
+  and uGUI only turns a press into a click if the pointer is still over the same
+  control when the button comes up. So the outer few percent of every such control
+  animates on press and then never fires. It goes unnoticed wherever the artwork
+  sits well inside its box (an icon drawn at 42% of a generous button) and is
+  obvious wherever the artwork runs to the edge (a 20px icon button, a toggle lit
+  across a whole row). The fix is a transparent child with `raycastTarget` on,
+  anchored *outside* 0..1 by half the press shrink, so that at the pressed scale it
+  still covers the control's resting bounds — proportional anchors mean it survives
+  later resizes, and a hit on a child dispatches to the first handler above it.
+  Beware applying it to controls that tile: the child reaches past its parent, and
+  two of them meeting will argue over the seam. `ButtonPressedScale` is private and
+  serialised into the prefab, and reflection is blacklisted, so the shrink has to be
+  assumed — assume a deeper press than the prefab uses, since that errs towards a
+  generous target rather than leaving part of the bug. Sliders are not affected:
+  they act on the press and on dragging, not on the release.
+- **A tooltip panel does not need the tooltip handler.** `Text Tooltip (Vis Only)`
+  is inert — background, label, triangle — and `Besiege.UI.Bridge.Tooltip` is only
+  what opens it on hover. For a panel that has to open on something else, spawn
+  the prefab, place it, and toggle `SetActive`: the prefab's own renderers are
+  opaque, and it is `OnValidate` → `OnDisable` that hides them. The one thing the
+  handler does that is worth copying is the triangle, and it is two assignments —
+  `Dir.Up` anchors it to `(0.5, 0)` and rotates it 180°, `Dir.Down` to `(0.5, 1)`
+  and 0°, `Left`/`Right` to `(1, 0.5)`/`(0, 0.5)` at 270°/90°.
 - **A window sized to its contents needs an edge to grow from.** The prefab is
   pivoted in its middle, which is right for dragging and wrong for resizing: a
   row that appears moves the title bar up by half the row's height, and the

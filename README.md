@@ -100,8 +100,9 @@ its own tips and its own timing, and each is configured from its own options
 window (numbered in the title bar, and cascaded so they do not open on top of
 each other). Up to twelve at once, and they all come back after a restart. Any of
 them can add another — an added assistant has the same **+** as the original, and
-uses it the same way — and the twelfth will tell you it is the twelfth rather than
-leaving you clicking a button that has stopped doing anything.
+uses it the same way — and when there is no room for another, the **+** says so in
+red above itself rather than leaving you clicking a button that has stopped doing
+anything.
 
 While a numbered window is open, that assistant wears its number on its top-right
 corner, so it is obvious across a crowded screen which one the window in front of

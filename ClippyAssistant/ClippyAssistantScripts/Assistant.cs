@@ -143,6 +143,8 @@ namespace ClippyAssistant
             _view.RemoveHint = IsPrimary
                 ? "Remove assistant\n(Ctrl+J to bring back)"
                 : "Remove this assistant\n(for good)";
+            _view.AddFullHint = "That's as many assistants\nas this mod will run (" +
+                                Assistants.Limit + ")";
             HookViewCallbacks();
 
             LoadCharacter(_settings.Character);
@@ -252,8 +254,7 @@ namespace ClippyAssistant
         /// The refusal is the part worth handling. There is a ceiling, and chaining
         /// adds is exactly how a player reaches it, so it is reached from a window
         /// belonging to an added assistant more often than not. A line in a console
-        /// nobody has open reads as a dead button, so the assistant that was asked
-        /// says so itself, where the player is already looking.
+        /// nobody has open reads as a dead button, so the "+" answers over itself.
         /// </summary>
         private void AddAnother()
         {
@@ -261,12 +262,14 @@ namespace ClippyAssistant
             {
                 return;
             }
-            Show(new Tip(Assistants.Count >= Assistants.Limit
-                             ? "That's as many of us as this mod will run (" +
-                               Assistants.Limit + ")."
-                             : "I couldn't add another one. The console (Ctrl+K) " +
-                               "will say why.",
-                         Mood.Talk));
+            if (Assistants.Count >= Assistants.Limit)
+            {
+                _view.WarnCannotAdd(Now);
+                return;
+            }
+            // Anything else is a fault rather than a limit, and the console is the
+            // right place for it: it needs the detail the warning has no room for.
+            Log.Console("Could not add another assistant.");
         }
 
         /// <summary>
@@ -943,6 +946,10 @@ namespace ClippyAssistant
             // when any assistant is added or removed, including by another
             // assistant's window, and this one's top bar has to keep up.
             _view.SetHasOthers(Assistants.Count > 1);
+
+            // Anything in the window that is on a clock rather than on an event --
+            // at present only the "+" taking its refusal back down.
+            _view.Tick(Now);
 
             if (wanted || _transition == Leaving)
             {

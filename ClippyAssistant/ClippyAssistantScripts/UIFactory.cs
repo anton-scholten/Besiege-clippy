@@ -242,5 +242,91 @@ namespace ClippyAssistant
             button.onClick.AddListener(delegate { captured(); });
             return button;
         }
+
+        /// <summary>
+        /// The most a press animation shrinks a control to.
+        ///
+        /// UIFactory keeps the real figure private and serialises it into the
+        /// prefab, and reflection is on the mod loader's blacklist, so it cannot be
+        /// read. This is a floor rather than a guess: assuming a deeper press than
+        /// the prefab actually uses costs a slightly generous click target, whereas
+        /// assuming a shallower one would leave part of the bug in place.
+        /// </summary>
+        private const float DeepestPress = 0.9f;
+
+        private const string HitAreaName = "HitArea";
+
+        /// <summary>
+        /// Keeps a control clickable right up to its own edge.
+        ///
+        /// <c>ScaleAnimation</c> animates the control's own RectTransform, and that
+        /// same rect is what the raycaster tests -- so pressing shrinks the click
+        /// target out from under the pointer. Press near an edge and the control
+        /// plays its whole press animation and then never fires, because uGUI only
+        /// turns a press into a click when the pointer is still over the same
+        /// control as the button comes back up. The band that is lost is the outer
+        /// few percent, which only matters where the artwork reaches that far: a
+        /// glyph sitting well inside a generous box never puts the player's pointer
+        /// there, and a 20px icon button drawn to its own edge always does.
+        ///
+        /// The fix is a transparent child sized so that, at the pressed scale, it
+        /// still covers the control's resting bounds. Anchors outside 0..1 make that
+        /// proportional, so it survives every later resize, and a hit on a child is
+        /// dispatched to the first handler above it -- the control itself -- so
+        /// nothing else has to know this is here.
+        ///
+        /// Does nothing unless the control really does scale itself, which keeps it
+        /// safe to call on anything. It is not safe to call on controls that sit
+        /// edge to edge, though: the child reaches past its parent, and two of them
+        /// meeting would argue over the clicks along the seam.
+        /// </summary>
+        public static void KeepClickable(GameObject control)
+        {
+            if (control == null)
+            {
+                return;
+            }
+            RectTransform rect = control.transform as RectTransform;
+            if (rect == null || rect.FindChild(HitAreaName) != null)
+            {
+                return;
+            }
+
+            try
+            {
+                Besiege.UI.Bridge.ScaleAnimation scale =
+                    control.GetComponent<Besiege.UI.Bridge.ScaleAnimation>();
+                if (scale == null || scale.Target != rect)
+                {
+                    return;
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not check " + control.name + "'s press animation: " +
+                         e.Message);
+                return;
+            }
+
+            // Half the excess, because it is added on both sides of each axis.
+            float margin = (1f / DeepestPress - 1f) * 0.5f;
+
+            GameObject hit = new GameObject(HitAreaName, typeof(RectTransform));
+            RectTransform hitRect = hit.GetComponent<RectTransform>();
+            hitRect.SetParent(rect, false);
+            hitRect.localScale = Vector3.one;
+            hitRect.anchorMin = new Vector2(-margin, -margin);
+            hitRect.anchorMax = new Vector2(1f + margin, 1f + margin);
+            hitRect.offsetMin = Vector2.zero;
+            hitRect.offsetMax = Vector2.zero;
+            hitRect.SetAsFirstSibling();
+
+            // Invisible, but still raycast: uGUI tests the rect, not the pixels,
+            // unless a sprite is given an alpha threshold. Fully transparent also
+            // keeps it out of the way of the white-rectangle audit.
+            Image catcher = hit.AddComponent<Image>();
+            catcher.color = new Color(1f, 1f, 1f, 0f);
+            catcher.raycastTarget = true;
+        }
     }
 }

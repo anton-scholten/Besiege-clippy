@@ -84,6 +84,8 @@ namespace ClippyAssistant
         private const float TooltipPadding = 16f;
         private const float MaxTooltipWidth = 380f;
         private const int TooltipFontSize = 16;
+        /// <summary>How long the "+" holds up its refusal before taking it down.</summary>
+        private const float AddWarningSeconds = 2.75f;
         /// <summary>The "?" ring after a row label: about the height of the label.</summary>
         private const float HelpBadgeSize = 22f;
         private const float HelpBadgeGap = 10f;
@@ -126,6 +128,14 @@ namespace ClippyAssistant
         /// same act and should not claim to be.
         /// </summary>
         public string RemoveHint = "Remove assistant\n(Ctrl+J to bring back)";
+
+        /// <summary>
+        /// Why the "+" refused, shown over it when it does. Set by the assistant, in
+        /// the same way and for the same reason as <see cref="RemoveHint"/>: how many
+        /// assistants there may be is not this view's business.
+        /// </summary>
+        public string AddFullHint = "No room for another one";
+
         public Action SettingsChanged;
 
         // -- hierarchy ---------------------------------------------------------------
@@ -182,6 +192,11 @@ namespace ClippyAssistant
         private RectTransform _binAllButton;
         private RectTransform _addButton;
         private bool _hasOthers;
+
+        /// <summary>The red note above the "+", and when it comes down. See WarnCannotAdd.</summary>
+        private RectTransform _addWarning;
+        private float _addWarningUntil;
+
         private Toggle _menusToggle;
         private Toggle _builderToggle;
         private Toggle _simulationToggle;
@@ -564,6 +579,13 @@ namespace ClippyAssistant
 
             UIF.OnClick(button, onClick);
 
+            // These are the smallest controls the mod has, and their artwork runs
+            // to the edge of them, so the band the press animation shrinks away
+            // from under the pointer is exactly where the icon is. There is an
+            // IconButtonGap between them, so a click target reaching a little past
+            // its own edge takes nothing from its neighbours.
+            UIF.KeepClickable(button);
+
             // Anchored to a fraction of the column rather than offset by a fixed
             // number of pixels: top, middle, bottom. Resizing the column then
             // redistributes the three of them evenly on its own.
@@ -707,6 +729,8 @@ namespace ClippyAssistant
             _window = null;
             _content = null;
             _windowHeight = 0f;
+            _addWarning = null;
+            _addWarningUntil = 0f;
             ForgetRowControls();
             PanelVisible = false;
         }
@@ -1757,6 +1781,7 @@ namespace ClippyAssistant
                 if (AddClicked != null) { AddClicked(); }
             });
             AddTooltip(topBar, _addButton, "Add another assistant\nlike this one");
+            BuildAddWarning(topBar);
 
             LayoutTopBarButtons();
 
@@ -1879,14 +1904,48 @@ namespace ClippyAssistant
         private void AddTooltip(Transform parent, RectTransform target, Vector2 anchor,
                                 string text)
         {
-            if (target == null)
+            RectTransform rect = BuildTooltipPanel(parent, anchor, text);
+            if (target == null || rect == null)
             {
                 return;
             }
+
+            Besiege.UI.Bridge.Tooltip tip;
+            try
+            {
+                tip = target.gameObject.AddComponent<Besiege.UI.Bridge.Tooltip>();
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not attach a tooltip: " + e.Message);
+                UnityEngine.Object.Destroy(rect.gameObject);
+                return;
+            }
+            tip.TooltipParent = rect;
+            tip.Triangle = FindDeep(rect, "Triangle");
+            tip.Direction = Besiege.UI.Bridge.Tooltip.Dir.Down;
+
+            // OnValidate is what applies Direction -- it anchors and rotates the
+            // triangle to the side the panel appears on -- and Unity only calls it in
+            // the editor, so in a build it has to be called by hand. It also collects
+            // the panel's CanvasRenderers and hides it, which is why nothing here
+            // dims the panel itself.
+            tip.OnValidate();
+
+            PlaceTooltip(rect, target, false);
+        }
+
+        /// <summary>
+        /// The panel half of a tooltip: background, label and triangle, sized to the
+        /// words. Nothing is attached to it and nothing shows it -- that is the
+        /// caller's, because not every panel here is driven by hovering.
+        /// </summary>
+        private RectTransform BuildTooltipPanel(Transform parent, Vector2 anchor, string text)
+        {
             GameObject visual = UIF.Spawn(UIF.TooltipPrefab, parent);
             if (visual == null)
             {
-                return;
+                return null;
             }
             visual.name = "Tooltip";
             RectTransform rect = UIF.Rect(visual);
@@ -1924,29 +1983,85 @@ namespace ClippyAssistant
                 rect.sizeDelta = new Vector2(width, rect.sizeDelta.y + grow);
             }
 
-            Besiege.UI.Bridge.Tooltip tip;
-            try
+            return rect;
+        }
+
+        /// <summary>
+        /// The warning hung over the "+" when there is no room for another assistant.
+        ///
+        /// A tooltip rather than something the assistant says, and above the button
+        /// rather than below it, because it answers a click on that button and has to
+        /// be read as belonging to it -- the row's other tooltips hang below, so this
+        /// one going the other way is what marks it as an answer rather than a label.
+        /// Red for the same reason the second bin is red, and read off the same X.
+        ///
+        /// It is not driven by <see cref="Besiege.UI.Bridge.Tooltip"/>: that handler
+        /// opens on hover, and this has to open on a refused click and on nothing
+        /// else. Only the triangle needs the handler's arithmetic, which is two lines
+        /// -- Dir.Up anchors it to the panel's bottom edge and turns it 180 degrees.
+        /// </summary>
+        private void BuildAddWarning(Transform parent)
+        {
+            if (_addButton == null)
             {
-                tip = target.gameObject.AddComponent<Besiege.UI.Bridge.Tooltip>();
-            }
-            catch (Exception e)
-            {
-                Log.Warn("Could not attach a tooltip: " + e.Message);
-                UnityEngine.Object.Destroy(visual);
                 return;
             }
-            tip.TooltipParent = rect;
-            tip.Triangle = FindDeep(visual.transform, "Triangle");
-            tip.Direction = Besiege.UI.Bridge.Tooltip.Dir.Down;
+            _addWarning = BuildTooltipPanel(parent, _addButton.anchorMin, AddFullHint);
+            if (_addWarning == null)
+            {
+                return;
+            }
+            _addWarning.gameObject.name = "AddFullWarning";
 
-            // OnValidate is what applies Direction -- it anchors and rotates the
-            // triangle to the side the panel appears on -- and Unity only calls it in
-            // the editor, so in a build it has to be called by hand. It also collects
-            // the panel's CanvasRenderers and hides it, which is why nothing here
-            // dims the panel itself.
-            tip.OnValidate();
+            Text label = _addWarning.GetComponentInChildren<Text>(true);
+            if (label != null)
+            {
+                label.color = DangerTint(_closeButton);
+            }
 
-            PlaceTooltip(rect, target);
+            RectTransform triangle = FindDeep(_addWarning, "Triangle");
+            if (triangle != null)
+            {
+                triangle.anchorMin = triangle.anchorMax = new Vector2(0.5f, 0f);
+                triangle.localRotation = Quaternion.Euler(0f, 0f, 180f);
+            }
+
+            PlaceTooltip(_addWarning, _addButton, true);
+            _addWarning.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// Says over the "+" that there is no room for another assistant. Placed
+        /// again on the way up: the button shuffles along its row as assistants come
+        /// and go, and the panel is not its child.
+        /// </summary>
+        public void WarnCannotAdd(float now)
+        {
+            if (_addWarning == null || _addButton == null)
+            {
+                return;
+            }
+            PlaceTooltip(_addWarning, _addButton, true);
+            _addWarning.SetAsLastSibling();
+            _addWarning.gameObject.SetActive(true);
+            _addWarningUntil = now + AddWarningSeconds;
+        }
+
+        /// <summary>
+        /// Per-frame housekeeping for anything here that is on a clock. Only the
+        /// "+" warning is, and it takes itself down rather than waiting to be
+        /// dismissed: nothing was asked of the player, so nothing should be.
+        /// </summary>
+        public void Tick(float now)
+        {
+            if (_addWarningUntil > 0f && now >= _addWarningUntil)
+            {
+                _addWarningUntil = 0f;
+                if (_addWarning != null)
+                {
+                    _addWarning.gameObject.SetActive(false);
+                }
+            }
         }
 
         /// <summary>
@@ -1960,7 +2075,12 @@ namespace ClippyAssistant
         /// put it. Bounds are the honest measurement: they cover the panel, its
         /// triangle and any offsets between them, whatever the prefab does inside.
         /// </summary>
-        private static void PlaceTooltip(RectTransform panel, RectTransform target)
+        /// <param name="above">
+        /// Which side of the control the panel sits on. The measurement is the same
+        /// either way -- it is the edge of the panel's own bounds that changes, top
+        /// for one and bottom for the other.
+        /// </param>
+        private static void PlaceTooltip(RectTransform panel, RectTransform target, bool above)
         {
             Transform parent = panel.parent;
             if (parent == null)
@@ -1980,10 +2100,15 @@ namespace ClippyAssistant
 
             Rect targetBox = LocalBox(target, parent);
 
-            // Move it by the difference between where its top centre is and where it
-            // should be: centred under the control, its point on the control's edge.
-            Vector2 wanted = new Vector2(targetBox.center.x, targetBox.yMin - TooltipGap);
-            Vector2 actual = new Vector2(box.center.x, box.center.y + box.extents.y);
+            // Move it by the difference between where the edge that faces the control
+            // is and where it should be: centred on the control, its point on the
+            // control's edge.
+            Vector2 wanted = new Vector2(
+                targetBox.center.x,
+                above ? targetBox.yMax + TooltipGap : targetBox.yMin - TooltipGap);
+            Vector2 actual = new Vector2(
+                box.center.x,
+                box.center.y + (above ? -box.extents.y : box.extents.y));
             panel.anchoredPosition += wanted - actual;
 
             panel.gameObject.SetActive(wasActive);
@@ -2170,7 +2295,7 @@ namespace ClippyAssistant
                 button.GetComponent<Besiege.UI.Bridge.Tooltip>();
             if (tip != null && tip.TooltipParent != null)
             {
-                PlaceTooltip(tip.TooltipParent, button);
+                PlaceTooltip(tip.TooltipParent, button, false);
             }
         }
 
@@ -2353,6 +2478,7 @@ namespace ClippyAssistant
             }
             box.name = "CustomText";
             UIF.Span(UIF.Rect(box), 0f, 1f);
+            UIF.KeepClickable(box);
 
             UnityEngine.UI.InputField input = box.GetComponent<UnityEngine.UI.InputField>();
             if (input == null)
@@ -2423,6 +2549,12 @@ namespace ClippyAssistant
             UIF.Caption(go, BesiegeSkin.Caption(caption), ButtonFontSize, TextAnchor.MiddleCenter);
             UIF.Span(UIF.Rect(go), 0f, 1f);
 
+            // A toggle is lit artwork across the whole row, so the band its press
+            // animation shrinks away from the pointer -- a few percent of the width
+            // -- is a good twenty pixels of the thing the player is aiming at. Rows
+            // are RowGap apart and nothing sits beside this one.
+            UIF.KeepClickable(go);
+
             // Besiege's toggle is a button that lights up rather than a checkbox in
             // a margin -- its checkmark covers the whole control -- so the label
             // stays centred, and only needs widening from the prefab's fixed 160px
@@ -2484,6 +2616,12 @@ namespace ClippyAssistant
             {
                 box.name = caption + " value";
                 UIF.Span(UIF.Rect(box), 0.78f, 1f);
+
+                // The slider beside it stops at 0.76, which leaves more room than
+                // this reaches into. The slider itself is left alone: it acts on the
+                // press and on dragging, neither of which cares where the pointer is
+                // when the button comes back up.
+                UIF.KeepClickable(box);
             }
 
             Action<float> captured = onChanged;
@@ -2629,6 +2767,12 @@ namespace ClippyAssistant
             }
 
             go.name = caption;
+
+            // The whole control opens the list, and its artwork runs to its edges.
+            // Only the closed control: the rows of the open list are cloned from the
+            // template by uGUI, and they tile, so a click target reaching past one
+            // of them would reach into its neighbours.
+            UIF.KeepClickable(go);
 
             // Two labels to style, not one: the caption showing the current choice,
             // and the item template, which is cloned for every row in the list.
@@ -2859,6 +3003,15 @@ namespace ClippyAssistant
             }
             go.name = caption;
             UIF.Span(UIF.Rect(go), LabelFraction + 0.02f, 1f);
+
+            // The clickable parts of an Option are its two arrows, one at each end,
+            // each drawn to its own edge. They face the label rather than each
+            // other, so widening them takes nothing from anything that wants clicks.
+            Button[] arrows = go.GetComponentsInChildren<Button>(true);
+            for (int i = 0; i < arrows.Length; i++)
+            {
+                UIF.KeepClickable(arrows[i].gameObject);
+            }
 
             // The prefab's value label is a fixed width; stretch it between the two
             // arrows so long character names are not clipped.
