@@ -282,6 +282,9 @@ namespace ClippyAssistant
 
         private static Sprite _trash;
         private static Sprite _plus;
+        private static Sprite _reload;
+        private static Sprite _recentre;
+        private static Sprite _helpRing;
 
         /// <summary>
         /// The waste bin on the options window's top bar: handle, lid and a tapered
@@ -309,6 +312,40 @@ namespace ClippyAssistant
                 _plus = DrawIcon("PlusIcon", Plus);
             }
             return _plus;
+        }
+
+        /// <summary>The reload arrow: a ring with a bite out of it and an arrowhead.</summary>
+        public static Sprite ReloadSprite()
+        {
+            if (_reload == null)
+            {
+                _reload = DrawIcon("ReloadIcon", Reload);
+            }
+            return _reload;
+        }
+
+        /// <summary>
+        /// The dashed ring a question mark sits inside, marking a hint rather than a
+        /// control. Only the ring: the "?" is set in the game's own font, which sits
+        /// beside the label it belongs to better than a drawn one would.
+        /// </summary>
+        public static Sprite HelpRingSprite()
+        {
+            if (_helpRing == null)
+            {
+                _helpRing = DrawIcon("HelpRingIcon", HelpRing);
+            }
+            return _helpRing;
+        }
+
+        /// <summary>Four arrows drawing in on the middle: put it back where it belongs.</summary>
+        public static Sprite RecentreSprite()
+        {
+            if (_recentre == null)
+            {
+                _recentre = DrawIcon("RecentreIcon", Recentre);
+            }
+            return _recentre;
         }
 
         // Both shapes are written in a unit square with y running up, the way Unity
@@ -380,6 +417,103 @@ namespace ClippyAssistant
                                 float bottom, float top)
         {
             return x >= left && x <= right && y >= bottom && y <= top;
+        }
+
+        // The reload arrow. The ring is centred a little below the middle because
+        // the arrowhead overshoots the top of it, and the icon should look centred
+        // rather than measure centred.
+        private const float RingRadius = 0.375f;
+        private const float RingCentreY = 0.465f;
+        /// <summary>The arc of ring left out, in degrees, for the arrowhead to sweep into.</summary>
+        private const float GapFrom = 35f;
+        private const float GapTo = 120f;
+        private const float HeadWidth = 0.15f;
+        private const float HeadLength = 0.24f;
+
+        private static bool Reload(float x, float y)
+        {
+            float dx = x - 0.5f;
+            float dy = y - RingCentreY;
+            if (Mathf.Abs(Mathf.Sqrt(dx * dx + dy * dy) - RingRadius) <= Stroke * 0.5f)
+            {
+                float angle = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+                if (angle < 0f)
+                {
+                    angle += 360f;
+                }
+                if (angle <= GapFrom || angle >= GapTo)
+                {
+                    return true;
+                }
+            }
+
+            // A triangle standing on the end of the arc, pointing the way the arc
+            // was going: base across the stroke, tip one head-length along it.
+            float end = GapTo * Mathf.Deg2Rad;
+            float px = 0.5f + RingRadius * Mathf.Cos(end);
+            float py = RingCentreY + RingRadius * Mathf.Sin(end);
+            float tx = Mathf.Sin(end);          // clockwise tangent
+            float ty = -Mathf.Cos(end);
+            float along = (x - px) * tx + (y - py) * ty;
+            float across = Mathf.Abs(-(x - px) * ty + (y - py) * tx);
+            return along >= 0f && along <= HeadLength &&
+                   across <= HeadWidth * (1f - along / HeadLength);
+        }
+
+        // The dashed ring: a circle cut into equal sectors, drawn for the first
+        // fraction of each and left out for the rest.
+        private const float HelpRadius = 0.40f;
+        // Lighter than the top-bar icons: this one is a note in the margin, not a
+        // control, and it sits beside text rather than standing on its own.
+        private const float HelpStroke = 0.075f;
+        private const int HelpDashes = 8;
+        private const float HelpDuty = 0.58f;
+
+        private static bool HelpRing(float x, float y)
+        {
+            float dx = x - 0.5f;
+            float dy = y - 0.5f;
+            if (Mathf.Abs(Mathf.Sqrt(dx * dx + dy * dy) - HelpRadius) > HelpStroke * 0.5f)
+            {
+                return false;
+            }
+            float angle = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+            if (angle < 0f)
+            {
+                angle += 360f;
+            }
+            float sector = angle / (360f / HelpDashes);
+            return sector - Mathf.Floor(sector) < HelpDuty;
+        }
+
+        // The four arrows that draw in on the centre. Distances are along a
+        // diagonal, from the corner the arrow starts at.
+        private const float TailInset = 0.04f;
+        private const float TipAt = 0.52f;
+        private const float ArrowHead = 0.17f;
+        private const float ArrowHalfWidth = 0.145f;
+        private const float Diagonal = 0.70710678f;
+
+        private static bool Recentre(float x, float y)
+        {
+            // The four are mirror images, so fold the point into one quadrant and
+            // test a single arrow: the bottom-left one, pointing up and right. Each
+            // arrow stops well short of the middle, which is where the gap between
+            // the four points comes from.
+            float fx = Mathf.Min(x, 1f - x) - TailInset;
+            float fy = Mathf.Min(y, 1f - y) - TailInset;
+            float along = (fx + fy) * Diagonal;
+            float across = Mathf.Abs(fy - fx) * Diagonal;
+
+            if (along < 0f || along > TipAt)
+            {
+                return false;
+            }
+            if (along <= TipAt - ArrowHead)
+            {
+                return across <= Stroke * 0.5f;          // the shaft
+            }
+            return across <= ArrowHalfWidth * (TipAt - along) / ArrowHead;
         }
 
         /// <summary>

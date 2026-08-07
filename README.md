@@ -64,8 +64,13 @@ screen is one nobody sees.
 
 The options panel covers size, tip frequency, volume, which character is active,
 which animation it plays, and whether the assistant appears in menus / the
-builder / simulation independently. The bin in its top bar turns the assistant
-off altogether; `Ctrl+J` brings it back.
+builder / simulation independently.
+
+Its top bar carries the actions, each with a tooltip: on the left the **reload
+arrow** (re-reads characters and tips from disk) and the **four inward arrows**
+(puts the assistant back in its corner if you have dragged it somewhere
+unhelpful); on the right the **bin**, which turns the assistant off altogether —
+`Ctrl+J` brings it back.
 
 The character and its speech bubble are sized separately, and neither multiplies
 the other — a large character with ordinary-sized text, or a small one with text
@@ -171,8 +176,8 @@ game slowing itself down, not you.
 The bias is deliberately not absolute (about three times in four): an assistant
 that comments on everything you do is worse than one that sometimes does.
 
-Editing any of these files needs no rebuild — hit **Reload pack + tips** in the
-options panel. Format and the full topic list:
+Editing any of these files needs no rebuild — hit the **reload arrow** in the
+options window's top bar. Format and the full topic list:
 [`ClippyAssistant/Tips/README.md`](ClippyAssistant/Tips/README.md).
 
 ## Swapping the character

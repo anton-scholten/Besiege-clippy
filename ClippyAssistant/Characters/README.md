@@ -116,7 +116,7 @@ routines. It builds every sheet, the bubble skin, the icons and the
 `character.txt` in one pass, which makes iterating on poses much faster than
 redrawing frames by hand.
 
-While iterating, use the options panel's **Reload pack + tips** button — it
+While iterating, use the **reload arrow** in the options window's top bar — it
 re-reads this folder without restarting the game.
 
 ## Using a clippy.js agent

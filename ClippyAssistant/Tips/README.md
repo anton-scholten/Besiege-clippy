@@ -1,7 +1,7 @@
 # Tip files
 
-Plain text, one tip per line. Edit any of these and hit **Reload pack + tips** in
-the assistant's options panel — no rebuild, no restart.
+Plain text, one tip per line. Edit any of these and hit the **reload arrow** in
+the options window's top bar — no rebuild, no restart.
 
 ```
 # a comment

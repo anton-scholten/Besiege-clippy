@@ -678,6 +678,13 @@ read `rect.rect.size`, set the anchors, write it back to `sizeDelta`) so the two
 stay together if the window is resized afterwards, which it is — this mod sizes
 its window to its rows after building them.
 
+Sizing it for more than one line has an ordering trap: `Text.preferredHeight`
+is measured against the label's **current** width, so it means nothing until the
+panel has been given its final width and the label stretched to it. Width first,
+then height. Measure one line by briefly setting the label to a single character
+rather than deriving it from the font size — the prefab's authored height is one
+line plus its own padding, and that padding is not yours to guess.
+
 Three things about the handler, all read out of its IL:
 
 - **`OnValidate` is public, and in a build you must call it yourself.** It is

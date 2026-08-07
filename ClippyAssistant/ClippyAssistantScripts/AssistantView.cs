@@ -79,6 +79,10 @@ namespace ClippyAssistant
         private const float TooltipPadding = 16f;
         private const float MaxTooltipWidth = 380f;
         private const int TooltipFontSize = 16;
+        /// <summary>The "?" ring after a row label: about the height of the label.</summary>
+        private const float HelpBadgeSize = 22f;
+        private const float HelpBadgeGap = 10f;
+        private const int HelpMarkFontSize = 14;
         private const float RowHeight = 38f;
         private const float RowGap = 6f;
         private const float LabelFraction = 0.44f;
@@ -155,6 +159,8 @@ namespace ClippyAssistant
         private UnityEngine.UI.Dropdown _characterDropdown;
         private Besiege.UI.Bridge.Option _animationOption;
         private UnityEngine.UI.Dropdown _animationDropdown;
+        /// <summary>The "?" after the Character label, while there is one to give.</summary>
+        private GameObject _helpBadge;
         private UnityEngine.UI.Slider _frameSlider;
         private UnityEngine.UI.InputField _frameInput;
         private bool _refreshing;
@@ -1314,7 +1320,9 @@ namespace ClippyAssistant
 
             float y = 0f;
 
-            AddPickerRow(ref y, "Character", delegate(int index)
+            AddPickerRow(ref y, "Character",
+                         "Run tools/install.sh\nto add more characters",
+                         delegate(int index)
             {
                 if (CharacterChosen != null &&
                     index >= 0 && index < _installedCharacters.Count)
@@ -1340,7 +1348,7 @@ namespace ClippyAssistant
                 _settings.AnimationFrame = 0;
                 CommitSettings();
             };
-            AddPickerRow(ref y, "Animation", chooseAnimation,
+            AddPickerRow(ref y, "Animation", null, chooseAnimation,
                          out _animationOption, out _animationDropdown);
 
             if (_rowsHaveFrame)
@@ -1436,20 +1444,10 @@ namespace ClippyAssistant
                     CommitSettings();
                 });
 
-            AddSeparator(ref y);
+            // Every button that was down here is an icon in the top bar now: reload,
+            // reset position, and turning the assistant off. See SetUpTopBar.
 
-            AddActionRow(ref y,
-                "Reset position", delegate
-                {
-                    if (ResetPositionClicked != null) { ResetPositionClicked(); }
-                },
-                "Reload", delegate
-                {
-                    if (ReloadClicked != null) { ReloadClicked(); }
-                });
-
-            // Turning the assistant off is the bin in the top bar; see SetUpTopBar.
-
+            RaiseTooltips();
             UIBuilder.SetSize(_window, WindowWidth, -y + TopBarHeight + WindowPadding);
             AuditGraphics("options window");
         }
@@ -1470,6 +1468,7 @@ namespace ClippyAssistant
         {
             _characterOption = null;
             _characterDropdown = null;
+            _helpBadge = null;
             _animationOption = null;
             _animationDropdown = null;
             _menusToggle = null;
@@ -1531,13 +1530,29 @@ namespace ClippyAssistant
             {
                 if (HideClicked != null) { HideClicked(); }
             });
-            AddTooltip(topBar, bin, "Remove assistant (Ctrl+J to bring back)");
+            AddTooltip(topBar, bin, "Remove assistant\n(Ctrl+J to bring back)");
 
             AddTopBarButton(topBar, closeRect, 2, "Add", UIBuilder.PlusSprite(),
                             delegate
             {
                 if (AddClicked != null) { AddClicked(); }
             });
+
+            // The other corner, away from the three that act on the assistant
+            // itself: these two act on what it is made of and where it stands.
+            RectTransform reload = AddTopBarButton(topBar, closeRect, -1, "Reload",
+                                                   UIBuilder.ReloadSprite(), delegate
+            {
+                if (ReloadClicked != null) { ReloadClicked(); }
+            });
+            AddTooltip(topBar, reload, "Reload the mod\n(characters and tips)");
+
+            RectTransform recentre = AddTopBarButton(topBar, closeRect, -2, "ResetPosition",
+                                                     UIBuilder.RecentreSprite(), delegate
+            {
+                if (ResetPositionClicked != null) { ResetPositionClicked(); }
+            });
+            AddTooltip(topBar, recentre, "Move the assistant\nback to its corner");
         }
 
         /// <summary>
@@ -1556,6 +1571,19 @@ namespace ClippyAssistant
         /// </summary>
         private void AddTooltip(Transform parent, RectTransform target, string text)
         {
+            AddTooltip(parent, target, target == null ? Vector2.zero : target.anchorMin, text);
+        }
+
+        /// <param name="anchor">
+        /// Where in the parent to pin the panel. The target's own anchor is right
+        /// when the two are siblings, but not when the target is buried in a row: the
+        /// window is resized after this runs, and a panel anchored to the middle of
+        /// the content would slide by half of whatever the height changed by. Rows
+        /// hang from the top, so anything among them should too.
+        /// </param>
+        private void AddTooltip(Transform parent, RectTransform target, Vector2 anchor,
+                                string text)
+        {
             if (target == null)
             {
                 return;
@@ -1568,26 +1596,37 @@ namespace ClippyAssistant
             visual.name = "Tooltip";
             RectTransform rect = UIF.Rect(visual);
 
-            // Anchor the panel to the same corner as the control, keeping the size
-            // the prefab came with. The window is resized after this runs, and two
-            // things anchored to the same corner move together when it is.
+            // Anchor the panel where the control is anchored, keeping the size the
+            // prefab came with. The window is resized after this runs, and two things
+            // anchored to the same corner move together when it is.
             Vector2 size = rect.rect.size;
-            rect.anchorMin = rect.anchorMax = target.anchorMin;
+            rect.anchorMin = rect.anchorMax = anchor;
             rect.sizeDelta = size;
 
             Text label = UIF.Caption(visual, BesiegeSkin.Caption(text), TooltipFontSize,
                                      TextAnchor.MiddleCenter);
 
-            // Widen the panel to the words, unless it sizes itself -- the same
+            // Size the panel to the words, unless it sizes itself -- the same
             // fixed-width-label trap as the dropdown, and the same answer: stretch
             // the label to whatever the panel ends up being.
             if (label != null && visual.GetComponent<ContentSizeFitter>() == null)
             {
-                float width = Mathf.Min(label.preferredWidth + TooltipPadding * 2f,
-                                        MaxTooltipWidth);
-                rect.sizeDelta = new Vector2(Mathf.Max(width, rect.sizeDelta.x),
-                                             rect.sizeDelta.y);
+                // Two ways to get a second line: a break written into the text, for
+                // an aside that reads better under the thing it qualifies, and
+                // wrapping, for anything too long to sit on one line at all.
+                label.horizontalOverflow = HorizontalWrapMode.Wrap;
+                label.verticalOverflow = VerticalWrapMode.Overflow;
+
+                float oneLine = LineHeight(label);
+                float width = Mathf.Max(rect.sizeDelta.x,
+                    Mathf.Min(label.preferredWidth + TooltipPadding * 2f, MaxTooltipWidth));
+                rect.sizeDelta = new Vector2(width, rect.sizeDelta.y);
                 UIF.Stretch(UIF.Rect(label.gameObject), TooltipPadding, 0f);
+
+                // Only now: how tall the text is depends on how wide the label ended
+                // up, which is what decides where a long line wraps.
+                float grow = Mathf.Max(0f, label.preferredHeight - oneLine);
+                rect.sizeDelta = new Vector2(width, rect.sizeDelta.y + grow);
             }
 
             Besiege.UI.Bridge.Tooltip tip;
@@ -1655,6 +1694,20 @@ namespace ClippyAssistant
             panel.gameObject.SetActive(wasActive);
         }
 
+        /// <summary>
+        /// How tall one line is in this label, measured rather than worked out from
+        /// the font size: the panel's authored height is a line plus its padding, so
+        /// this is what says how much taller a second line makes it.
+        /// </summary>
+        private static float LineHeight(Text label)
+        {
+            string text = label.text;
+            label.text = "X";
+            float height = label.preferredHeight;
+            label.text = text;
+            return height;
+        }
+
         /// <summary>The first descendant with this name, at any depth.</summary>
         private static RectTransform FindDeep(Transform root, string name)
         {
@@ -1679,8 +1732,10 @@ namespace ClippyAssistant
         }
 
         /// <summary>
-        /// Places an icon button in the top bar, <paramref name="slot"/> places left
-        /// of the close button.
+        /// Places an icon button in the top bar. A positive <paramref name="slot"/>
+        /// counts places left of the close button; a negative one counts places
+        /// rightwards from the opposite corner, starting at -1, which is set in from
+        /// the left edge by as much as the close button is set in from the right.
         ///
         /// Its geometry is copied from the close button rather than worked out from
         /// the bar's size, so the row stays even if UIFactory ever moves or resizes
@@ -1730,10 +1785,45 @@ namespace ClippyAssistant
             // bottom edge in the same place, and so do the tooltips hanging off them.
             float step = side * (1f + TopBarIconSpacing);
             RectTransform rect = UIF.Rect(button);
-            rect.anchorMin = rect.anchorMax = close.anchorMin;
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(step, closeBox.height);
-            CentreAt(rect, closeBox.center - new Vector2(slot * step, 0f));
+
+            if (slot > 0)
+            {
+                rect.anchorMin = rect.anchorMax = close.anchorMin;
+                CentreAt(rect, closeBox.center - new Vector2(slot * step, 0f));
+                return rect;
+            }
+
+            // The other corner. Anchored to the left edge so it stays there when the
+            // window is sized to its rows, and set in from that edge by the same
+            // margin the close button leaves on the right, so the bar reads as even.
+            RectTransform bar = topBar as RectTransform;
+            if (bar == null)
+            {
+                return rect;
+            }
+            Rect barBox = bar.rect;
+
+            // Mirror the gap the eye actually sees, which is from the bar's edge to
+            // the X *drawn* on the close button -- not to that button's box. The box
+            // is a generous slot around a narrow letter, so mirroring it put these
+            // icons hard against the window's edge while the X sat well clear of the
+            // other one. The letter's width is the only part of this that has to be
+            // asked for rather than measured; without it, fall back to mirroring the
+            // button's centre, which is the same thing for an icon of our own size.
+            float glyphHalf = side * 0.5f;
+            Text glyph = close.GetComponentInChildren<Text>(true);
+            if (glyph != null && glyph.preferredWidth > 0f)
+            {
+                glyphHalf = Mathf.Min(glyph.preferredWidth * 0.5f, closeBox.width * 0.5f);
+            }
+            float inkGap = barBox.xMax - (closeBox.center.x + glyphHalf);
+
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, close.anchorMin.y);
+            CentreAt(rect, new Vector2(
+                barBox.xMin + inkGap + side * 0.5f + step * (-slot - 1),
+                closeBox.center.y));
             return rect;
         }
 
@@ -1793,6 +1883,97 @@ namespace ClippyAssistant
                 UIF.Span(label.rectTransform, 0f, LabelFraction);
             }
             return label;
+        }
+
+        /// <summary>
+        /// A "?" in a dashed ring after a row's label, explaining something about the
+        /// row that the row itself cannot say.
+        ///
+        /// Placed after the label's text rather than at a fixed offset, so it sits
+        /// against the word however long the word is. The ring is drawn; the mark is
+        /// set in the game's font, which puts it in the same hand as the label it
+        /// follows.
+        /// </summary>
+        private void AddHelpBadge(RectTransform row, Text label, string tooltip)
+        {
+            Sprite ring = UIBuilder.HelpRingSprite();
+            if (row == null || label == null || ring == null)
+            {
+                return;
+            }
+
+            RectTransform rect = UIBuilder.CreateRect("Help", row);
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.sizeDelta = new Vector2(HelpBadgeSize, HelpBadgeSize);
+            rect.anchoredPosition = new Vector2(label.preferredWidth + HelpBadgeGap, 0f);
+
+            Image image = rect.gameObject.AddComponent<Image>();
+            image.sprite = ring;
+            image.color = label.color;
+            image.preserveAspect = true;
+            // The ring is what the pointer has to find: the label beside it is not a
+            // raycast target, and neither is the mark inside it.
+            image.raycastTarget = true;
+
+            Text mark = UIF.Caption(UIF.Spawn(UIF.TextPrefab, rect), "?",
+                                    HelpMarkFontSize, TextAnchor.MiddleCenter);
+            if (mark != null)
+            {
+                mark.color = label.color;
+                mark.raycastTarget = false;
+                UIF.Stretch(mark.rectTransform, 0f, 0f);
+            }
+
+            // Parented to the content rather than to the row: a panel hanging below
+            // this row overlaps the next one, and a row built later draws over its
+            // own siblings' children. RaiseTooltips puts it in front at the end.
+            AddTooltip(_content, rect, new Vector2(0f, 1f), tooltip);
+
+            _helpBadge = rect.gameObject;
+            UpdateHelpBadge();
+        }
+
+        /// <summary>
+        /// Shows the "?" only while there is one character installed.
+        ///
+        /// It exists to say that more can be had; somebody with a second one has
+        /// evidently found that out already, and a hint that stays after it has been
+        /// taken is just something else in the way of the word it follows.
+        /// </summary>
+        private void UpdateHelpBadge()
+        {
+            if (_helpBadge == null)
+            {
+                return;
+            }
+            bool wanted = _installedCharacters == null || _installedCharacters.Count <= 1;
+            if (_helpBadge.activeSelf != wanted)
+            {
+                _helpBadge.SetActive(wanted);
+            }
+        }
+
+        /// <summary>
+        /// Moves every tooltip panel among the rows to the end of the content, so
+        /// each is drawn over the rows it hangs across. uGUI draws siblings in order
+        /// and the rows are built top down, so a tooltip is otherwise behind
+        /// everything built after the row it belongs to.
+        /// </summary>
+        private void RaiseTooltips()
+        {
+            if (_content == null)
+            {
+                return;
+            }
+            for (int i = _content.childCount - 1; i >= 0; i--)
+            {
+                Transform child = _content.GetChild(i);
+                if (child.name == "Tooltip")
+                {
+                    child.SetAsLastSibling();
+                }
+            }
         }
 
         /// <summary>A full-width caption introducing the row beneath it.</summary>
@@ -2069,31 +2250,6 @@ namespace ClippyAssistant
             return true;
         }
 
-        private void AddActionRow(ref float y, string leftLabel, Action onLeft,
-                                  string rightLabel, Action onRight)
-        {
-            RectTransform row = NewRow(ref y, RowHeight);
-
-            GameObject left = UIF.Spawn(UIF.ButtonPrefab, row);
-            if (left != null)
-            {
-                left.name = leftLabel;
-                UIF.Caption(left, BesiegeSkin.Caption(leftLabel), ButtonFontSize,
-                            TextAnchor.MiddleCenter);
-                UIF.OnClick(left, onLeft);
-                UIF.Span(UIF.Rect(left), 0f, 0.49f);
-            }
-
-            GameObject right = UIF.Spawn(UIF.ButtonPrefab, row);
-            if (right != null)
-            {
-                right.name = rightLabel;
-                UIF.Caption(right, BesiegeSkin.Caption(rightLabel), ButtonFontSize,
-                            TextAnchor.MiddleCenter);
-                UIF.OnClick(right, onRight);
-                UIF.Span(UIF.Rect(right), 0.51f, 1f);
-            }
-        }
 
         /// <summary>
         /// Label plus UIFactory's Option control -- the &lt; value &gt; cycler Besiege
@@ -2172,12 +2328,17 @@ namespace ClippyAssistant
         /// Both controls report the same index and are kept saying the same thing by
         /// the populate pass, so it does not matter which one the player uses.
         /// </summary>
-        private void AddPickerRow(ref float y, string caption, Action<int> onChanged,
+        private void AddPickerRow(ref float y, string caption, string help,
+                                  Action<int> onChanged,
                                   out Besiege.UI.Bridge.Option arrows,
                                   out UnityEngine.UI.Dropdown list)
         {
             RectTransform row = NewRow(ref y, RowHeight);
-            AddRowLabel(row, caption);
+            Text label = AddRowLabel(row, caption);
+            if (help != null)
+            {
+                AddHelpBadge(row, label, help);
+            }
 
             arrows = AddSelector(row, caption, onChanged);
             if (arrows == null)
@@ -2491,6 +2652,10 @@ namespace ClippyAssistant
             int index = _installedCharacters.IndexOf(_settings.Character);
             SetSelector(_characterOption, _installedCharacters, index, "character");
             SetDropdown(_characterDropdown, _installedCharacters, index, "character");
+
+            // The list is filled after the rows are built and again whenever it is
+            // rescanned, so this is where the hint learns it is no longer needed.
+            UpdateHelpBadge();
         }
 
         /// <summary>
