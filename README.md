@@ -22,7 +22,9 @@ Two more come from Besiege itself: a **Sheep** and a **Peasant**, cut out of the
 level editor's own entity thumbnails and animated entirely by squashing, tilting
 and spinning the still about the character's feet — the sheep breathes by getting
 fatter, hops when it has good news, and screws itself into the floor when you
-dismiss it. `tools/install.sh` builds them from your own copy of the game; see
+dismiss it. They speak in the game's own voices, too: the clips Besiege hands
+those entities, so the sheep bleats and the peasant chops wood.
+`tools/install.sh` builds them from your own copy of the game; see
 [The Sheep and the Peasant](ClippyAssistant/Characters/README.md#the-sheep-and-the-peasant).
 
 ```
@@ -290,14 +292,23 @@ the script strips. Every animation frame is that one still under an affine
 transform about the character's feet — squash, stretch, tilt, spin — which is all
 the animation a sheep really needs.
 
+Their voices come out of the same files. Which clips belong to which character
+was not chosen by ear: the script walks the level-editor scene's prefab for each
+entity and reads the `AudioClip` references off its components, so the sheep
+bleats because `SheepV2` really does carry `SheepBleet1..4`. Unity keeps its
+audio in one-sample FMOD banks rather than as samples; the PCM ones are unwrapped
+into `.wav`, trimmed to where they are audible and levelled to a common loudness,
+since the game's mix of them is 21 dB wide.
+
 ```sh
 python3 tools/extract_besiege_art.py        # needs numpy and Pillow
 ```
 
-`./tools/install.sh` runs it by default (`--no-game-art` to skip). The art is
-Spiderling's, so `.gitignore` keeps it out of the repo on the same principle as
-the agents: everyone running this mod owns Besiege, and building the packs from
-their own copy also means the art matches the version they are playing.
+`./tools/install.sh` runs it by default (`--no-game-art` to skip). The art and
+the audio are Spiderling's, so `.gitignore` keeps them out of the repo on the
+same principle as the agents: everyone running this mod owns Besiege, and
+building the packs from their own copy also means they match the version they
+are playing.
 
 See [`ClippyAssistant/Characters/README.md`](ClippyAssistant/Characters/README.md)
 for both formats, including the mood-to-animation mapping and how to override it.

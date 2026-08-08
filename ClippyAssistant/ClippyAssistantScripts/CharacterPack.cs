@@ -169,6 +169,11 @@ namespace ClippyAssistant
         /// <summary>
         /// The clip for a frame's sound key, or null when there is none or the mod
         /// loader has not finished loading it yet.
+        ///
+        /// A key may name several sounds separated by <c>|</c>, and then one of them
+        /// is picked at random each time. That is how a character says the same
+        /// thing differently twice: the sheep has four bleats and no reason to
+        /// choose between them, and one animation cannot hold four sound keys.
         /// </summary>
         public AudioClip GetSound(string key)
         {
@@ -176,6 +181,8 @@ namespace ClippyAssistant
             {
                 return null;
             }
+
+            key = PickSoundKey(key);
 
             Modding.ModAudioClip resource;
             if (!_sounds.TryGetValue(key, out resource) || resource == null)
@@ -191,6 +198,20 @@ namespace ClippyAssistant
             {
                 return null;
             }
+        }
+
+        /// <summary>
+        /// One sound key out of what a frame asked for: the key itself, or one of
+        /// several separated by <c>|</c>, chosen at random.
+        /// </summary>
+        public static string PickSoundKey(string key)
+        {
+            if (key == null || key.IndexOf('|') < 0)
+            {
+                return key;
+            }
+            string[] choices = key.Split('|');
+            return choices[Random.Next(choices.Length)].Trim();
         }
 
         /// <summary>Replaces the whole animation table (used by the agent loader).</summary>
@@ -372,6 +393,7 @@ namespace ClippyAssistant
             {
                 bool isAgent = AgentPack.Detect(dir);
                 pack.LoadSkin(dir);
+                pack.AssignSounds(LoadSounds(dir, folder));
 
                 bool loaded = isAgent
                     ? AgentPack.Load(pack, dir, folder)
@@ -424,6 +446,85 @@ namespace ClippyAssistant
             IconDone = LoadSkinTexture(dir, fallbackDir, useFallback, "icon_done.png");
             Preview = LoadTexture(dir, "preview.png");
         }
+
+        /// <summary>
+        /// Everything in the pack's sounds/ folder, keyed by file name without the
+        /// extension -- which is the name an animation refers to a sound by.
+        ///
+        /// Both formats get this. A clippy.js agent names its sounds in its frame
+        /// data; a grid pack names them on its <c>anim</c> lines. Neither has any
+        /// business caring how the file got there.
+        ///
+        /// The files are real files rather than bytes in memory because Unity cannot
+        /// build an AudioClip from raw compressed bytes and UnityEngine.WWW is
+        /// blacklisted for mods. The mod loader's own resource system does the
+        /// decoding, and it works out the format from the extension -- .ogg and .wav
+        /// both play, which is why the agents can ship Vorbis and the packs built
+        /// from Besiege's own audio can ship the PCM they were stored as.
+        /// </summary>
+        private static Dictionary<string, Modding.ModAudioClip> LoadSounds(string dir, string folder)
+        {
+            Dictionary<string, Modding.ModAudioClip> sounds =
+                new Dictionary<string, Modding.ModAudioClip>(StringComparer.OrdinalIgnoreCase);
+
+            string soundsDir = dir + "/sounds";
+            if (!Modding.ModIO.ExistsDirectory(soundsDir, false))
+            {
+                return sounds;
+            }
+
+            try
+            {
+                for (int p = 0; p < SoundPatterns.Length; p++)
+                {
+                    string[] files = Modding.ModIO.GetFiles(soundsDir, SoundPatterns[p], false);
+                    for (int i = 0; i < files.Length; i++)
+                    {
+                        string file = TextConfig.FileName(files[i]);
+                        int dot = file.LastIndexOf('.');
+                        string key = dot > 0 ? file.Substring(0, dot) : file;
+                        if (key.Length == 0 || sounds.ContainsKey(key))
+                        {
+                            continue;
+                        }
+
+                        // Resource names are mod-wide, so qualify them by pack.
+                        string resourceName = "clippy-" + folder + "-" + key;
+                        Modding.ModAudioClip clip = null;
+                        try
+                        {
+                            clip = Modding.ModResource.GetAudioClip(resourceName);
+                        }
+                        catch (Exception)
+                        {
+                            clip = null;
+                        }
+                        if (clip == null)
+                        {
+                            clip = Modding.ModResource.CreateAudioClipResource(
+                                resourceName, soundsDir + "/" + file, false);
+                        }
+                        if (clip != null)
+                        {
+                            sounds[key] = clip;
+                        }
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Character pack '" + folder + "': could not load sounds - " + e.Message);
+                return sounds;
+            }
+
+            if (sounds.Count > 0)
+            {
+                Log.Info("Character pack '" + folder + "': " + sounds.Count + " sounds");
+            }
+            return sounds;
+        }
+
+        private static readonly string[] SoundPatterns = { "*.ogg", "*.wav" };
 
         private static Texture2D LoadSkinTexture(string dir, string fallbackDir,
                                                  bool useFallback, string file)
@@ -495,6 +596,10 @@ namespace ClippyAssistant
         /// <summary>
         /// Builds a clip from a uniform sprite-sheet grid:
         /// <c>anim idle = idle.png, frames=24, cols=6, fps=12, loop=true</c>
+        ///
+        /// A clip may also name a sound, played as one nominated frame comes up:
+        /// <c>sound=bleet1|bleet2, sound_frame=3</c>. Frames are counted from 1, as
+        /// they are everywhere else the player can see; the default is the first.
         /// </summary>
         private static AnimationClip ParseGridAnimation(string dir, string name, string spec)
         {
@@ -518,6 +623,9 @@ namespace ClippyAssistant
             float fps = Mathf.Max(0.1f,
                 TextConfig.ParseFloat(TextConfig.Attribute(attrs, "fps", "12"), 12f));
             bool loop = TextConfig.ParseBool(TextConfig.Attribute(attrs, "loop", "true"), true);
+            string sound = TextConfig.Attribute(attrs, "sound", "");
+            int soundFrame = Mathf.RoundToInt(
+                TextConfig.ParseFloat(TextConfig.Attribute(attrs, "sound_frame", "1"), 1f));
 
             if (columns <= 0)
             {
@@ -547,6 +655,15 @@ namespace ClippyAssistant
                 frame.Overlays = new Rect[] { new Rect(col * w, 1f - (row + 1) * h, w, h) };
                 parsed[i] = frame;
             }
+
+            // Clamped rather than rejected: a sound_frame past the end of the clip
+            // is a manifest that was edited without recounting, and a sound on the
+            // last frame is much closer to what it meant than silence.
+            if (sound.Length > 0)
+            {
+                parsed[Mathf.Clamp(soundFrame, 1, frames) - 1].Sound = sound;
+            }
+
             clip.Frames = parsed;
             return clip;
         }

@@ -16,7 +16,8 @@ namespace ClippyAssistant
     /// <c>clippy.ready('Name', { ... });</c> -- the wrapper is stripped either way.
     ///
     /// Sounds live alongside as sounds/&lt;key&gt;.ogg, decoded from the base64 data
-    /// URIs in clippy.js's sounds-ogg.js by tools/fetch_agents.py.
+    /// URIs in clippy.js's sounds-ogg.js by tools/fetch_agents.py, and are loaded
+    /// by <see cref="CharacterPack"/> for every format rather than here.
     ///
     /// No agent assets are bundled with this mod; tools/fetch_agents.py downloads
     /// them from the public clippy.js repository onto the player's own machine. The
@@ -151,7 +152,6 @@ namespace ClippyAssistant
             pack.DrawWidth = frameWidth;
             pack.DrawHeight = frameHeight;
             pack.AssignClips(BuildMoodTable(clips, dir, folder));
-            pack.AssignSounds(LoadSounds(dir, folder));
 
             // Every animation, not just the ones a mood claimed: the options panel
             // lets the player pick any of them by name.
@@ -163,73 +163,6 @@ namespace ClippyAssistant
             Log.Info("Loaded clippy.js agent '" + folder + "': " + clips.Count + " animations, " +
                      overlayCount + " overlay(s), frame " + frameWidth + "x" + frameHeight);
             return true;
-        }
-
-        /// <summary>
-        /// Loads the agent's sound files, keyed by the name frames refer to them by.
-        ///
-        /// tools/fetch_agents.py decodes clippy.js's base64 data URIs into real
-        /// files here, because Unity cannot build an AudioClip from raw compressed
-        /// bytes and UnityEngine.WWW is blacklisted for mods. Instead the files go
-        /// through the mod loader's own resource system, which handles decoding.
-        /// </summary>
-        private static Dictionary<string, Modding.ModAudioClip> LoadSounds(string dir, string folder)
-        {
-            Dictionary<string, Modding.ModAudioClip> sounds =
-                new Dictionary<string, Modding.ModAudioClip>(StringComparer.OrdinalIgnoreCase);
-
-            string soundsDir = dir + "/sounds";
-            if (!Modding.ModIO.ExistsDirectory(soundsDir, false))
-            {
-                return sounds;
-            }
-
-            try
-            {
-                string[] files = Modding.ModIO.GetFiles(soundsDir, "*.ogg", false);
-                for (int i = 0; i < files.Length; i++)
-                {
-                    string file = TextConfig.FileName(files[i]);
-                    int dot = file.LastIndexOf('.');
-                    string key = dot > 0 ? file.Substring(0, dot) : file;
-                    if (key.Length == 0 || sounds.ContainsKey(key))
-                    {
-                        continue;
-                    }
-
-                    // Resource names are mod-wide, so qualify them by agent.
-                    string resourceName = "clippy-" + folder + "-" + key;
-                    Modding.ModAudioClip clip = null;
-                    try
-                    {
-                        clip = Modding.ModResource.GetAudioClip(resourceName);
-                    }
-                    catch (Exception)
-                    {
-                        clip = null;
-                    }
-                    if (clip == null)
-                    {
-                        clip = Modding.ModResource.CreateAudioClipResource(
-                            resourceName, soundsDir + "/" + file, false);
-                    }
-                    if (clip != null)
-                    {
-                        sounds[key] = clip;
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                Log.Warn("Agent '" + folder + "': could not load sounds - " + e.Message);
-                return sounds;
-            }
-
-            if (sounds.Count > 0)
-            {
-                Log.Info("Agent '" + folder + "': " + sounds.Count + " sounds");
-            }
-            return sounds;
         }
 
         private static AnimationClip ParseAnimation(string name, object value, Texture2D sheet,

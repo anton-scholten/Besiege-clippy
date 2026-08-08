@@ -21,6 +21,7 @@ Characters/
     idle.png  talk.png  greet.png ...   <- sprite sheets
     bubble.png  tail.png  button.png  button_hover.png  panel.png
     preview.png
+    sounds/          <- optional, .ogg or .wav, named on the anim lines
   Sheep/             <- built from your own Besiege install by tools/extract_besiege_art.py
   Peasant/           <-   "
   your-character/
@@ -63,12 +64,14 @@ panel_danger_colour = 168, 62, 56, 220 # the button that turns the assistant off
 
 anim idle = idle.png, frames=24, cols=6, fps=12, loop=true
 anim talk = talk.png, frames=12, cols=6, fps=14, loop=true
+anim greet = greet.png, frames=20, cols=5, fps=16, loop=false, sound=hello
 ```
 
 ### Animation lines
 
 ```
-anim <state> = <file>, frames=<n>, cols=<n>, fps=<n>, loop=<true|false>
+anim <state> = <file>, frames=<n>, cols=<n>, fps=<n>, loop=<true|false>,
+               sound=<key|key|...>, sound_frame=<n>
 ```
 
 | attribute | meaning |
@@ -77,10 +80,21 @@ anim <state> = <file>, frames=<n>, cols=<n>, fps=<n>, loop=<true|false>
 | `cols`   | frames per row. Omit for a single horizontal strip |
 | `fps`    | playback rate |
 | `loop`   | `true` to repeat, `false` to play once and settle back to idle |
+| `sound`  | a file in the pack's `sounds/` folder, named without its extension. Several separated by `\|` means pick one at random each time |
+| `sound_frame` | which frame it plays on, counting from 1. Default 1 |
 
 Frames are read left-to-right, top-to-bottom, starting at the sheet's top-left.
 Cells must be a uniform grid with no padding: sheet width is `cols * cell_width`,
 height is `ceil(frames / cols) * cell_height`. Transparent PNG.
+
+### Sounds
+
+Anything in the pack's `sounds/` folder, `.ogg` or `.wav`, is available to an
+`anim` line under its file name without the extension. The player's volume slider
+scales them, and zero means silence.
+
+Put sounds on the animations that play **once**. A `sound` on a looping animation
+fires again on every loop, which for `idle` is a noise every couple of seconds.
 
 ### States
 
@@ -138,10 +152,11 @@ python3 tools/extract_besiege_art.py --list     # what it would read
 `numpy` and `Pillow`, and your own Besiege install — set `BESIEGE_DIR` if it is
 not found automatically.
 
-**These packs are not in version control.** The art is Spiderling's, so it is not
-redistributed with this mod; it is cut out of the copy of the game you already
-own, which also means it matches whatever version you are running. If Besiege
-ever renames those textures the script says so instead of writing a broken pack.
+**These packs are not in version control.** The art and the audio are
+Spiderling's, so neither is redistributed with this mod; both are cut out of the
+copy of the game you already own, which also means they match whatever version
+you are running. If Besiege ever renames one of those textures or clips the
+script says so instead of writing a broken pack.
 
 Besiege renders a thumbnail of every level-editor entity and ships it as a
 256×256 texture, cut out against transparency — a picture of the sheep, and of
@@ -178,6 +193,40 @@ come out with a bigger cell.
 
 Neither pack ships bubble or button art, so both borrow the bundled Clippo pack's
 — the same thing the downloaded agents do.
+
+### Their voices
+
+They are also given the sounds Besiege gives them, out of the same files. Those
+were not picked by ear: the script's clip lists come from walking the
+level-editor scene's prefab for each entity and reading the `AudioClip`
+references off its components. `SheepV2` carries a `SoundController` holding
+`SheepBleet1..4`, so the sheep bleats; `PeasantV2` owns a squelch and three
+armour hits, and the game plays `WoodAxeHit1..10` for the farmer and the
+villager, which are the same peasant in a different hat.
+
+| character | on `greet`, `idea`, `celebrate` | on `alert` | on `sad`, `leave` |
+| --- | --- | --- | --- |
+| Sheep | a bleat, one of four | a bleat | its dismayed noise, one of three |
+| Peasant | an axe into wood, one of four | an armour hit, one of three | a squelch |
+
+Nothing plays on `idle`, `talk` or `think`: those loop.
+
+Unity hands its audio to FMOD, so what sits in the `.resource` files is not
+samples but a one-sample FSB5 bank per clip. The ones used here hold plain PCM
+and are simply unwrapped into `.wav`. The rest of Besiege's audio is FMOD's
+flavour of Vorbis, which strips the setup header out of every stream and shares
+one copy between them — putting it back needs a table of known headers looked up
+by checksum, which is not a dependency this tool can carry. That is what rules
+out the human voices: `KnightDeath_1`, `_4` and `_5` are what Besiege screams
+when a peasant dies, and all five are Vorbis. Hence a peasant that is heard
+working and being hit rather than speaking.
+
+Two things are done to the samples on the way out. They are **trimmed** to where
+they are audible, because the game's clips are padded to a round two or three
+seconds and a noise that arrives half a second after its frame is a noise out of
+time. And they are **levelled** to a common RMS: Besiege's mix of these clips is
+21 dB wide, since they are 3D sounds meant to be heard next to a catapult, and
+played flat the peasant's greeting is loud while its alarm is inaudible.
 
 ## Using a clippy.js agent
 

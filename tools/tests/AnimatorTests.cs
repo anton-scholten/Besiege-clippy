@@ -159,6 +159,25 @@ public class AnimTest {
         pack.RegisterNamed(empty);
         Check("a clip with no name is not offered", pack.AnimationNames.Count == 2);
 
+        // --- sound keys ---------------------------------------------------------
+        // A frame naming several sounds picks one of them, which is how a pack
+        // built from the game's own audio says the same thing four ways.
+        Check("a plain sound key is itself",
+              CharacterPack.PickSoundKey("bleet1") == "bleet1");
+        Check("no key stays no key", CharacterPack.PickSoundKey(null) == null);
+        Check("spacing around a choice is not part of its name",
+              CharacterPack.PickSoundKey(" oof1 | oof1 ") == "oof1");
+
+        Dictionary<string, int> drawn = new Dictionary<string, int>();
+        for (int i = 0; i < 400; i++)
+        {
+            string picked = CharacterPack.PickSoundKey("a|b|c");
+            drawn[picked] = drawn.ContainsKey(picked) ? drawn[picked] + 1 : 1;
+        }
+        Check("every choice comes up", drawn.Count == 3);
+        Check("and nothing else does",
+              drawn.ContainsKey("a") && drawn.ContainsKey("b") && drawn.ContainsKey("c"));
+
         Console.WriteLine();
         fails += TopicTests.Run();
 

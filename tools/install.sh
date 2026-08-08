@@ -13,9 +13,10 @@
 # individual agents. Those assets are Microsoft's Office Assistant artwork and
 # sounds; they are fetched to your machine and kept out of version control.
 #
-# It also builds the Sheep and Peasant packs out of this machine's own copy of
-# Besiege (see tools/extract_besiege_art.py). Pass --no-game-art to skip that.
-# The game's art is likewise kept out of version control.
+# It also builds the Sheep and Peasant packs -- art and voices both -- out of
+# this machine's own copy of Besiege (see tools/extract_besiege_art.py). Pass
+# --no-game-art to skip that. The game's assets are likewise kept out of version
+# control.
 #
 # Set BESIEGE_DIR to point at your install if it is not auto-detected, e.g.
 #   BESIEGE_DIR="$HOME/.steam/steam/steamapps/common/Besiege" ./tools/install.sh

@@ -15,11 +15,16 @@ spinning one image about the character's feet. That is the whole joke. A sheep
 that breathes by getting fatter, and shrinks into the floor when dismissed,
 reads better than any attempt to redraw Spiderling's art frame by frame.
 
-The art is Spiderling's, and is deliberately kept out of version control -- see
-.gitignore -- so that publishing this mod does not redistribute the game's
-assets. Everyone running the mod owns Besiege, so everyone can build these packs
-from the copy they already have, which also means the art always matches the
-version of the game they are running.
+Each one is given its own voice as well, out of the same files: the clips the
+game itself hands that entity, which is why the sheep bleats and the peasant
+chops wood. Those are read out of the FMOD banks in the .resource files and
+written back out as plain WAV.
+
+The art and the audio are Spiderling's, and are deliberately kept out of version
+control -- see .gitignore -- so that publishing this mod does not redistribute
+the game's assets. Everyone running the mod owns Besiege, so everyone can build
+these packs from the copy they already have, which also means they always match
+the version of the game they are running.
 
 Output, per character:
 
@@ -27,15 +32,18 @@ Output, per character:
         character.txt        the manifest
         <state>.png          one sprite sheet per animation
         preview.png          the still, for the character selector
+        sounds/<key>.wav     the character's voice
 
 No speech-bubble or button art is written: a pack that ships none borrows the
 bundled Clippo pack's, which is what the downloaded agents do too.
 """
 
+import contextlib
 import math
 import os
 import struct
 import sys
+import wave
 
 try:
     import numpy as np
@@ -52,22 +60,58 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CHARACTERS_DIR = os.path.join(ROOT, "ClippyAssistant", "Characters")
 
-# Which texture stands in for which character. Both are entity thumbnails from
-# the level editor, which is why they are cut out and lit from the same angle.
+# Which texture stands in for which character, and what it sounds like. Both
+# are entity thumbnails from the level editor, which is why they are cut out and
+# lit from the same angle.
+#
+# The sounds are not chosen by ear: they are the clips Besiege itself hands to
+# that entity, found by walking the level-editor scene's prefab for each one and
+# reading the AudioClip references off its components. A sheep bleats because
+# SheepV2 carries a SoundController holding SheepBleet1..4; a peasant thuds and
+# clanks because that is the entire sound set PeasantV2 owns.
+#
+#   sounds : group -> the game's clip names, written out as <group><n>.wav
+#   plays  : animation -> which group it fires, on the frame named by SOUND_FRAME
+#
+# Only animations that play once appear in `plays`. Idle, talk and think loop
+# for as long as the mood lasts, and a bleat every eight-tenths of a second
+# stops being funny well before the tip has been read.
 CHARACTERS = {
     "Sheep": dict(
         texture="SheepV2",
         name="Sheep",
         description="The Besiege sheep, doing very little, comically.",
+        sounds=dict(
+            bleet=["SheepBleet1", "SheepBleet2", "SheepBleet3", "SheepBleet4"],
+            dismay=["SheepDie1", "SheepDie2", "SheepDie3"],
+        ),
+        plays=dict(greet="bleet", idea="bleet", alert="bleet", celebrate="bleet",
+                   sad="dismay", leave="dismay"),
     ),
     "Peasant": dict(
         texture="PeasantV2",
         name="Peasant",
         description="A Besiege peasant and its bundle of sticks, comically.",
+        # WoodAxeHit is the peasant at work -- it is what the game plays for the
+        # farmer and the villager, both of which are this same peasant with a
+        # different hat. The metal hits and the squelch are PeasantV2's own.
+        sounds=dict(
+            chop=["WoodAxeHit1", "WoodAxeHit2", "WoodAxeHit3", "WoodAxeHit4"],
+            clank=["KnightHitMetal", "KnightHitMetal2", "KnightHitMetal3"],
+            oof=["knightHitBleed"],
+        ),
+        plays=dict(greet="chop", idea="chop", celebrate="chop", alert="clank",
+                   sad="oof", leave="oof"),
     ),
 }
 
-# The asset file the thumbnails live in, relative to Besiege_Data.
+# Which frame of an animation the sound lands on. One-based, and the second
+# frame rather than the first: the character is still at rest on frame one, and
+# a noise that arrives before any movement sounds like it belongs to whatever
+# was on screen before.
+SOUND_FRAME = 2
+
+# The asset file the thumbnails and the clips live in, relative to Besiege_Data.
 ASSET_FILE = "sharedassets0.assets"
 
 # Frames are drawn on a canvas with room to spare and then cropped, all of them
@@ -86,6 +130,20 @@ COLS = 6                # sprite sheet columns
 ON_SCREEN_HEIGHT = 108.0
 
 TEXTURE2D = 28
+AUDIOCLIP = 83
+
+# A clip is trimmed to where it is actually audible: the game's are all padded
+# out to a round two or three seconds, and a sound that starts half a second
+# after the frame it belongs to has come and gone is just a sound out of time.
+SILENCE = 0.02          # RMS window, seconds
+QUIET = 0.02            # below this fraction of the loudest window, call it silence
+PAD = 0.03              # seconds of the original kept either side of that
+FADE = 0.004            # seconds faded in and out, so a hard cut does not click
+
+# Loudness every clip is brought to, and the peak it may not be pushed past.
+# Both as a fraction of full scale: -24 dBFS RMS, -1 dBFS peak.
+RMS_TARGET = 32768 * 10.0 ** (-24.0 / 20.0)
+PEAK_CEILING = 32768 * 10.0 ** (-1.0 / 20.0)
 
 
 # ---------------------------------------------------------------------------
@@ -240,22 +298,50 @@ def read_texture(data, start, size):
     return tex
 
 
-def find_textures(path, wanted):
-    """{name: texture} for the names asked for."""
+def read_audio(data, start):
+    """An AudioClip's header. The samples themselves live in the .resource."""
+    r = Reader(data, pos=start)
+    clip = dict(name=r.string())
+    r.i32()                             # load type
+    clip["channels"] = r.i32()
+    clip["frequency"] = r.i32()
+    r.i32()                             # bits per sample
+    r.p += 4                            # length in seconds
+    r.u8()                              # is tracker format
+    r.align()
+    r.i32()                             # subsound index
+    r.u8(); r.u8(); r.u8()              # preload, load in background, legacy 3D
+    r.align()
+    clip["stream_path"] = r.string()
+    clip["stream_off"] = r.i64()
+    clip["stream_size"] = r.i64()
+    clip["format"] = r.i32()
+    return clip
+
+
+def find_assets(path, textures, clips):
+    """({name: texture}, {name: clip}) for the names asked for."""
     with open(path, "rb") as fh:
         data = fh.read()
-    found = {}
+    found_tex, found_clip = {}, {}
     for class_id, start, size in read_object_table(path):
-        if class_id != TEXTURE2D:
-            continue
-        try:
-            tex = read_texture(data, start, size)
-        except (struct.error, ValueError, IndexError):
-            continue
-        if tex["name"] in wanted:
-            tex["file"] = path
-            found[tex["name"]] = tex
-    return found
+        if class_id == TEXTURE2D and textures:
+            try:
+                tex = read_texture(data, start, size)
+            except (struct.error, ValueError, IndexError):
+                continue
+            if tex["name"] in textures:
+                tex["file"] = path
+                found_tex[tex["name"]] = tex
+        elif class_id == AUDIOCLIP and clips:
+            try:
+                clip = read_audio(data, start)
+            except (struct.error, ValueError, IndexError):
+                continue
+            if clip["name"] in clips:
+                clip["file"] = path
+                found_clip[clip["name"]] = clip
+    return found_tex, found_clip
 
 
 # ---------------------------------------------------------------------------
@@ -344,6 +430,113 @@ def texture_pixels(tex):
             fh.seek(tex["data_pos"])
             data = fh.read(tex["data_size"])
     return decode(data, tex["width"], tex["height"], tex["format"])
+
+
+# ---------------------------------------------------------------------------
+# Sound
+#
+# Unity does not store an AudioClip's samples itself: it hands them to FMOD,
+# and what sits in the .resource is a one-sample FSB5 bank. Only the banks
+# holding plain PCM are read here.
+#
+# The rest of Besiege's audio is FMOD's flavour of Vorbis, which strips the
+# setup header out of every stream and shares one copy between them -- rebuilding
+# it needs a table of known headers looked up by checksum, which is a dependency
+# this tool has no way to satisfy offline. That rules out the human voices
+# (KnightDeath_1, _4 and _5 are what Besiege screams when a peasant dies), so the
+# peasant here is heard working and being hit rather than speaking.
+# ---------------------------------------------------------------------------
+
+# FSB5's sample rates, indexed by the four bits in the sample header.
+FSB_RATES = [4000, 8000, 11000, 11025, 16000, 22050, 24000, 32000,
+             44100, 48000, 96000]
+FSB_PCM16 = 2
+
+
+def fsb_samples(blob):
+    """(rate, int16 samples as [frame, channel]) from a one-sample FSB5 bank."""
+    if blob[:4] != b"FSB5":
+        raise SystemExit("expected an FSB5 bank; the game's audio is stored differently")
+    version, count, headers, names, size, mode = struct.unpack_from("<6I", blob, 4)
+    if mode != FSB_PCM16:
+        raise SystemExit("FSB5 mode %d is not PCM16" % mode)
+
+    head = 60 if version == 1 else 64
+    bits = struct.unpack_from("<Q", blob, head)[0]
+    rate = FSB_RATES[(bits >> 1) & 0xF]
+    channels = ((bits >> 5) & 0x3) + 1
+    frames = (bits >> 34) & 0x3FFFFFFF
+
+    start = head + headers + names
+    pcm = np.frombuffer(blob[start:start + size], "<i2")
+    pcm = pcm[:len(pcm) // channels * channels].reshape(-1, channels)
+    return rate, pcm[:frames]
+
+
+def trim(pcm, rate):
+    """The audible part of a clip, faded at both ends."""
+    cut = pcm.astype(np.float32)
+    window = max(1, int(rate * SILENCE))
+    mono = cut.mean(axis=1)
+    whole = len(mono) // window * window
+    if whole == 0:
+        return cut
+    loudness = np.sqrt((mono[:whole].reshape(-1, window) ** 2).mean(axis=1))
+    audible = np.nonzero(loudness > loudness.max() * QUIET)[0]
+    if len(audible) == 0:
+        return cut
+
+    pad = int(rate * PAD)
+    first = max(0, audible[0] * window - pad)
+    last = min(len(cut), (audible[-1] + 1) * window + pad)
+    cut = cut[first:last]
+
+    fade = min(int(rate * FADE), len(cut) // 2)
+    if fade > 0:
+        ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)[:, None]
+        cut[:fade] *= ramp
+        cut[-fade:] *= ramp[::-1]
+    return cut
+
+
+def level(pcm):
+    """Brings a clip to a common loudness.
+
+    Besiege's mix is 21 dB wide across the clips used here, because these are 3D
+    sounds heard from wherever the camera happens to be -- an armour hit is
+    quiet because it is meant to be heard next to a catapult. Played flat as an
+    interface noise, the peasant's greeting is loud and its alarm inaudible.
+
+    Matched on RMS rather than peak, because peak says nothing about how loud a
+    thing sounds: a single axe transient and a two-second bleat can share a peak
+    and be nowhere near each other. The peak ceiling is only there to stop a very
+    quiet clip from being amplified into clipping.
+    """
+    rms = float(np.sqrt((pcm.astype(np.float64) ** 2).mean()))
+    peak = float(np.abs(pcm).max())
+    if rms <= 0.0 or peak <= 0.0:
+        return pcm
+    return pcm * min(RMS_TARGET / rms, PEAK_CEILING / peak)
+
+
+def read_sound(clip):
+    """One clip's samples, trimmed and levelled, as (rate, channels, int16)."""
+    resource = os.path.join(os.path.dirname(clip["file"]),
+                            os.path.basename(clip["stream_path"]))
+    with open(resource, "rb") as fh:
+        fh.seek(clip["stream_off"])
+        blob = fh.read(clip["stream_size"])
+    rate, pcm = fsb_samples(blob)
+    samples = level(trim(pcm, rate))
+    return rate, pcm.shape[1], np.clip(np.round(samples), -32768, 32767).astype(np.int16)
+
+
+def write_wav(path, rate, channels, pcm):
+    with contextlib.closing(wave.open(path, "wb")) as out:
+        out.setnchannels(channels)
+        out.setsampwidth(2)
+        out.setframerate(rate)
+        out.writeframes(pcm.tobytes())
 
 
 # ---------------------------------------------------------------------------
@@ -577,7 +770,34 @@ def write_sheet(pack_dir, state, frames, box):
     return cols
 
 
-def write_manifest(pack_dir, spec, sheets, cell_w, cell_h):
+def write_sounds(pack_dir, spec, clips):
+    """Writes sounds/*.wav and returns {group: "key1|key2|..."} for the manifest.
+
+    A group is written out numbered even when it holds one clip, so that adding a
+    second later does not rename the first.
+    """
+    groups = spec.get("sounds") or {}
+    if not groups:
+        return {}
+
+    sounds_dir = os.path.join(pack_dir, "sounds")
+    if not os.path.isdir(sounds_dir):
+        os.makedirs(sounds_dir)
+
+    written = {}
+    for group in sorted(groups):
+        keys = []
+        for i, name in enumerate(groups[group]):
+            key = "%s%d" % (group, i + 1)
+            rate, channels, pcm = read_sound(clips[name])
+            write_wav(os.path.join(sounds_dir, key + ".wav"), rate, channels, pcm)
+            keys.append(key)
+            print("    %-10s %-18s %4.2fs" % (key, name, len(pcm) / float(rate)))
+        written[group] = "|".join(keys)
+    return written
+
+
+def write_manifest(pack_dir, spec, sheets, cell_w, cell_h, sounds):
     lines = [
         "# Character pack manifest -- see ../README.md for the full format.",
         "# Built by tools/extract_besiege_art.py from the game's own files.",
@@ -602,17 +822,24 @@ def write_manifest(pack_dir, spec, sheets, cell_w, cell_h):
         "",
         "# anim <state> = <file>, frames=<n>, cols=<n>, fps=<n>, loop=<true|false>",
     ]
+    if sounds:
+        lines.append("# sound=<key|key|...> picks one of the pack's sounds/ files at")
+        lines.append("# random, and plays it as frame sound_frame comes up.")
     for state, builder, frames, fps, loop in ANIMATIONS:
         count, cols = sheets[state]
-        lines.append("anim %s = %s.png, frames=%d, cols=%d, fps=%d, loop=%s"
-                     % (state, state, count, cols, fps * SMOOTHNESS,
-                        "true" if loop else "false"))
+        line = ("anim %s = %s.png, frames=%d, cols=%d, fps=%d, loop=%s"
+                % (state, state, count, cols, fps * SMOOTHNESS,
+                   "true" if loop else "false"))
+        group = (spec.get("plays") or {}).get(state)
+        if group and group in sounds:
+            line += ", sound=%s, sound_frame=%d" % (sounds[group], SOUND_FRAME)
+        lines.append(line)
     lines.append("")
     with open(os.path.join(pack_dir, "character.txt"), "w") as fh:
         fh.write("\n".join(lines))
 
 
-def build(folder, spec, tex):
+def build(folder, spec, tex, clips):
     pack_dir = os.path.join(CHARACTERS_DIR, folder)
     if not os.path.isdir(pack_dir):
         os.makedirs(pack_dir)
@@ -638,7 +865,9 @@ def build(folder, spec, tex):
         sheets[state] = (len(frames), write_sheet(pack_dir, state, frames, box))
         print("    %-10s %2d frames" % (state, len(frames)))
 
-    write_manifest(pack_dir, spec, sheets, cell_w, cell_h)
+    sounds = write_sounds(pack_dir, spec, clips)
+
+    write_manifest(pack_dir, spec, sheets, cell_w, cell_h, sounds)
     print("  -> %s  (cell %dx%d)" % (pack_dir, cell_w, cell_h))
 
 
@@ -655,14 +884,22 @@ def main(argv):
     assets = os.path.join(besiege, "Besiege_Data", ASSET_FILE)
     print("Besiege: %s" % besiege)
 
+    textures = set(CHARACTERS[w]["texture"] for w in wanted)
+    clips = set(name for w in wanted
+                for group in (CHARACTERS[w].get("sounds") or {}).values()
+                for name in group)
+
     if "--list" in argv:
         for folder in wanted:
-            print("  %-10s <- %s" % (folder, CHARACTERS[folder]["texture"]))
+            spec = CHARACTERS[folder]
+            print("  %-10s <- %s" % (folder, spec["texture"]))
+            for group in sorted(spec.get("sounds") or {}):
+                print("  %-10s    %-8s %s"
+                      % ("", group, ", ".join(spec["sounds"][group])))
         return 0
 
-    names = set(CHARACTERS[w]["texture"] for w in wanted)
-    found = find_textures(assets, names)
-    missing = names - set(found)
+    found, found_clips = find_assets(assets, textures, clips)
+    missing = (textures - set(found)) | (clips - set(found_clips))
     if missing:
         sys.exit("Not in %s: %s. Is this a different version of Besiege?"
                  % (ASSET_FILE, ", ".join(sorted(missing))))
@@ -670,7 +907,7 @@ def main(argv):
     for folder in wanted:
         spec = CHARACTERS[folder]
         print("%s:" % folder)
-        build(folder, spec, found[spec["texture"]])
+        build(folder, spec, found[spec["texture"]], found_clips)
 
     print("\nPick them in the assistant's options window, under Character.")
     return 0

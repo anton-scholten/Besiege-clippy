@@ -315,11 +315,11 @@ For swappable character packs this mod reads PNGs with `ModIO.ReadAllBytes` and
 mod-list icon and workshop thumbnail still go through `<Resources>`, because the
 loader needs those before any mod code runs.
 
-## Reading the game's own art
+## Reading the game's own art and audio
 
 Besiege is Unity 5.4, and its release build strips the type trees out of the
 serialized files — so `.assets` files carry no self-description and anything
-reading them has to know the layout in advance. Two are worth knowing:
+reading them has to know the layout in advance. These are worth knowing:
 
 - **The object table.** Header is big-endian (`metadataSize`, `fileSize`,
   `version`, `dataOffset`, endianness byte); everything after it follows that
@@ -334,6 +334,14 @@ reading them has to know the layout in advance. Two are worth knowing:
   lightmap format, colour space, then the pixels — and after them a `StreamData`
   record. Anything sizeable has an empty pixel block and a `StreamData` pointing
   into the `.resS` beside the file, which is where the bytes really are.
+- **AudioClip**, class id 83: name, load type, channels, frequency, bits per
+  sample, length, `isTrackerFormat` bool, align, subsound index, three more
+  bools, align, then the same stream record — source path, 64-bit offset, 64-bit
+  size — and a compression format enum (0 PCM, 1 Vorbis, 2 ADPCM, 3 MP3).
+- **`GameObject`**, class id 1: a vector of components, and in 5.4 each entry is
+  still a *pair* — class id then the `PPtr` — which 5.5 dropped. Then layer and
+  name. **`Transform`**, class id 4: owning `GameObject`, rotation, position,
+  scale, children, parent. Those two are enough to walk a prefab.
 
 **The level editor's entity thumbnails are pictures of the entities.** Besiege
 ships a 256×256 texture per editor entity (`SheepV2`, `PeasantV2`, and so on),
@@ -342,10 +350,38 @@ touching a mesh. They are drawn over a drop shadow, and the shadow separates
 perfectly: it is pure black at alpha 64, while every pixel of the entity is at
 alpha 255.
 
-`tools/extract_besiege_art.py` does both of the above. Note what it does *not*
-do: ship the result. The art is Spiderling's, so the packs it builds are
-gitignored and rebuilt from each player's own install — the same rule this repo
-applies to the Microsoft agents.
+**Which sounds belong to which entity can be read rather than guessed.** With no
+type trees a `MonoBehaviour`'s fields cannot be parsed — but a `PPtr` is a 4-byte
+file id followed by an 8-byte path id, so sweeping a component's raw bytes for
+path ids that belong to `AudioClip` objects finds its clip references without
+knowing the layout. Resolve a non-zero file id through the externals list at the
+end of the metadata (index 0 is the file itself). Walk the prefab from its
+`GameObject`, do that to every component, and out falls the entity's sound set:
+`SheepV2` has a `SoundController` child holding `SheepBleet1..4`, `PeasantV2`
+holds `knightHitBleed` and `KnightHitMetal1..3`. `level0` is the level-editor
+scene and holds every entity prefab, which makes it the place to look.
+
+**Unity's audio is FMOD's.** The `.resource` files hold a one-sample **FSB5**
+bank per clip, not samples: 60-byte header (version 1), then `sampleHeadersSize`
+bytes of sample headers, then names, then data. The first sample header is a
+64-bit word — bit 0 says more chunks follow, bits 1–4 index a table of rates,
+bits 5–6 are channels minus one, bits 7–33 the data offset in 32-byte units,
+bits 34–63 the sample count. Mode 2 is PCM16 and unwraps straight into a `.wav`.
+Mode 15 is Vorbis and does not: FMOD strips the setup header out of every stream
+and shares one copy between them, so decoding needs a lookup table of known
+headers keyed by checksum. Roughly a third of Besiege's clips are PCM, including
+everything the sheep says.
+
+**`.wav` plays.** `ModResource.CreateAudioClipResource` ends in
+`new WWW("file://" + path).audioClip`, which is `AudioType.UNKNOWN` — Unity
+infers the format from the extension. So a pack can ship `.wav` as happily as the
+`.ogg` the agents use, which is what makes unwrapped PCM usable without an
+encoder.
+
+`tools/extract_besiege_art.py` does all of the above. Note what it does *not*
+do: ship the result. The art and the audio are Spiderling's, so the packs it
+builds are gitignored and rebuilt from each player's own install — the same rule
+this repo applies to the Microsoft agents.
 
 ## UI layering
 

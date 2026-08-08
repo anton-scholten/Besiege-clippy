@@ -19,7 +19,10 @@ namespace ClippyAssistant
         public int[] BranchFrames;
         public int[] BranchWeights;
 
-        /// <summary>Sound key from the agent data. Parsed but not played.</summary>
+        /// <summary>
+        /// Sound to play as this frame comes up, named by file in the pack's
+        /// sounds/ folder. Several separated by <c>|</c> means pick one at random.
+        /// </summary>
         public string Sound;
 
         public bool HasBranches
