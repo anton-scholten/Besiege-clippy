@@ -319,6 +319,145 @@ namespace ClippyAssistant
             return _keyCap;
         }
 
+        private static readonly Sprite[] Bubbles = new Sprite[4];
+
+        /// <summary>
+        /// The speech bubble's body: a filled rectangle with three rounded corners
+        /// and one square one, for the corner the tail comes out of.
+        ///
+        /// Square there on purpose. A tail leaving a rounded corner has to start
+        /// inside the curve or it hangs off the bubble with daylight behind its
+        /// base; squaring the one corner it uses gives it a right angle to sit in,
+        /// and the tail covers that corner anyway, so the bubble still reads as
+        /// rounded all round.
+        ///
+        /// Nine-sliced, so one 48-pixel texture draws a bubble of any size without
+        /// the corners stretching. Four of them, one per corner, built as they are
+        /// first asked for and kept -- the bubble changes corner whenever the
+        /// assistant is dragged across the middle of the screen.
+        /// </summary>
+        /// <param name="squareRight">The square corner is on the right-hand edge.</param>
+        /// <param name="squareTop">The square corner is on the top edge.</param>
+        public static Sprite BubbleSprite(bool squareRight, bool squareTop)
+        {
+            int which = (squareRight ? 1 : 0) + (squareTop ? 2 : 0);
+            if (Bubbles[which] != null)
+            {
+                return Bubbles[which];
+            }
+
+            const int size = 48;
+            const float radius = 9f;       // slight: a softened corner, not a lozenge
+            const int border = 13;         // > radius, so slicing never cuts a curve
+
+            try
+            {
+                Texture2D tex = new Texture2D(size, size, TextureFormat.ARGB32, false);
+                tex.name = "Bubble" + which;
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+
+                float half = size * 0.5f;
+                Color32[] pixels = new Color32[size * size];
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float px = x + 0.5f - half;
+                        float py = y + 0.5f - half;
+
+                        // Only the corner this pixel is in decides the radius, and a
+                        // pixel is only ever in one, so the four can differ.
+                        float r = (px > 0f) == squareRight && (py > 0f) == squareTop
+                                      ? 0f : radius;
+
+                        float qx = Mathf.Abs(px) - (half - r);
+                        float qy = Mathf.Abs(py) - (half - r);
+                        float outside = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) +
+                                                   Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f));
+                        float distance = outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+
+                        // Filled, not outlined: alpha is coverage, fading over the
+                        // one pixel the edge actually crosses.
+                        float alpha = Mathf.Clamp01(0.5f - distance);
+                        pixels[y * size + x] =
+                            new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                    }
+                }
+                tex.SetPixels32(pixels);
+                tex.Apply();
+
+                Bubbles[which] = CreateSlicedSprite(tex, border);
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not draw the bubble sprite: " + e.Message);
+                Bubbles[which] = null;
+            }
+            return Bubbles[which];
+        }
+
+        private static Sprite _tail;
+        private static float _tailNotch = -1f;
+
+        /// <summary>
+        /// The speech bubble's tail: a dart with a right-angled notch bitten out of
+        /// its base, so it fits against the bubble's square corner exactly.
+        ///
+        /// The notch is the point. A plain triangle has to be pushed back into the
+        /// bubble far enough for its base to reach both edges, and the part that
+        /// ends up inside is drawn over the bubble -- two half-transparent layers
+        /// of the same colour, which composite darker than either and print the
+        /// tail's base on the bubble as a shadow. Cutting the corner out of the
+        /// tail instead means the two shapes meet along the bubble's own edges and
+        /// never overlap, so the whole bubble is one even wash of colour.
+        ///
+        /// Drawn pointing up, with the notch on the axis; the caller turns it to
+        /// whichever corner it is leaving from.
+        /// </summary>
+        /// <param name="notch">
+        /// Where the notch sits between the base (0) and the point (1) -- which is
+        /// also where the bubble's corner is, and so where the tail must pivot.
+        /// </param>
+        public static Sprite TailSprite(float notch)
+        {
+            float wanted = Mathf.Clamp(notch, 0.05f, 0.9f);
+            if (_tail != null && Mathf.Abs(_tailNotch - wanted) < 0.001f)
+            {
+                return _tail;
+            }
+
+            _tailNotch = wanted;
+            _tail = DrawIcon("BubbleTail", delegate(float x, float y)
+            {
+                // Two triangles either side of the axis rather than one concave
+                // outline: the dart is exactly their union, and a point is inside
+                // a triangle without any winding rule having to be chosen.
+                return InTriangle(x, y, 0.5f, 1f, 1f, 0f, 0.5f, wanted) ||
+                       InTriangle(x, y, 0.5f, 1f, 0.5f, wanted, 0f, 0f);
+            });
+            return _tail;
+        }
+
+        /// <summary>Inside the triangle abc, however it is wound.</summary>
+        private static bool InTriangle(float x, float y, float ax, float ay,
+                                       float bx, float by, float cx, float cy)
+        {
+            float ab = Side(x, y, ax, ay, bx, by);
+            float bc = Side(x, y, bx, by, cx, cy);
+            float ca = Side(x, y, cx, cy, ax, ay);
+            bool anyLeft = ab < 0f || bc < 0f || ca < 0f;
+            bool anyRight = ab > 0f || bc > 0f || ca > 0f;
+            return !(anyLeft && anyRight);
+        }
+
+        /// <summary>Which side of the line ab the point is on, by sign.</summary>
+        private static float Side(float x, float y, float ax, float ay,
+                                  float bx, float by)
+        {
+            return (x - bx) * (ay - by) - (ax - bx) * (y - by);
+        }
+
         private static Sprite _trash;
         private static Sprite _plus;
         private static Sprite _reload;

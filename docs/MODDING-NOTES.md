@@ -938,6 +938,30 @@ a hand-mixed panel never looked transparent enough.
   so the top edge holds still and the bottom does the moving. Exempt the first
   pass, or the window opens somewhere other than where it was placed.
 
+## Two transparent Images that overlap composite darker
+
+uGUI draws each `Image` straight onto what is already there, so where two
+half-transparent graphics of the same colour overlap, the result is
+`1 - (1 - a)²`, not `a`. At the panel alpha used here that is 0.92 against 0.72
+— 28% darker, and quite visible as a hard-edged patch in the shape of the
+overlap.
+
+It bites wherever a shape is built out of more than one graphic. The speech
+bubble's tail was a plain triangle pushed back into the bubble far enough for
+its base to reach both edges of the corner, and the buried part printed itself
+on the bubble as a 169 px² shadow.
+
+There is no flattening to reach for. `CanvasGroup.alpha` scales each child's
+alpha separately and children still composite against each other; `RectMask2D`
+clips to a rectangle, which "everywhere except the bubble" is not; a real
+inverse mask needs a stencil material. The fix is geometric: **make the pieces
+abut instead of overlap.** Squaring the bubble corner the tail leaves from and
+cutting a matching right-angled notch out of the tail's base drops the shared
+area to ~4.5 px², all of it the sub-pixel band where the two antialiased edges
+meet. That band cannot be removed while the two are separate graphics — two
+coverage ramps meeting will always blend slightly differently from one solid
+edge — but at one pixel wide it is not something you notice.
+
 ## Things that bit, or nearly did
 
 - `mod.besiege.co.uk` serves the docs over plain HTTP with a broken TLS handshake

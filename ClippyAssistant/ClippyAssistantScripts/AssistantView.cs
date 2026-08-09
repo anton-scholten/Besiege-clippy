@@ -32,7 +32,36 @@ namespace ClippyAssistant
         private const float IconTextGap = 14f;
         private const float MinColumnHeight = IconButtonSize * 3f + IconButtonGap * 2f;
         private const float MaxColumnHeight = IconButtonSize * 3f + IconButtonMaxGap * 2f;
-        private const float TailSize = 26f;
+        /// <summary>How wide the tail's base is where it leaves the bubble.</summary>
+        private const float TailWidth = 26f;
+        /// <summary>
+        /// And how far its point reaches past the corner, towards the head. A little
+        /// under the width of its base: enough to read as pointing at something,
+        /// short of the spike that a tail as long as it is wide turns into.
+        /// </summary>
+        private const float TailPoint = 21f;
+        /// <summary>
+        /// The tail's whole length: the point, plus the depth of the notch behind
+        /// it. The notch is as deep as the base is wide by half, because its two
+        /// sides are the bubble's own two edges meeting at a right angle.
+        /// </summary>
+        private const float TailLength = TailWidth * 0.5f + TailPoint;
+        /// <summary>
+        /// Where the bubble's corner falls along that length -- the notch, which is
+        /// the tail's pivot and the one point of it that touches the bubble.
+        /// </summary>
+        private const float TailNotch = TailWidth * 0.5f / TailLength;
+        /// <summary>
+        /// Where the bubble's near corner sits, as a fraction of the character's
+        /// drawn size, measured from the character's centre.
+        ///
+        /// Just inside the corner of the character's own box, which is the part of
+        /// that box a drawn figure is least likely to reach into -- so the bubble
+        /// clears the artwork while the tail still crosses it to point at the
+        /// middle. Pulled further out and the two stop looking joined; pushed in
+        /// and the bubble lands on the character rather than beside it.
+        /// </summary>
+        private const float BubbleOffset = 0.44f;
         /// <summary>Air between a key's letters and the box drawn around them.</summary>
         private const float KeyCapPadding = 5f;
         private const float KeyCapPaddingY = 3f;
@@ -207,6 +236,7 @@ namespace ClippyAssistant
         private RectTransform _bubble;
         private Text _bubbleText;
         private RectTransform _tail;
+        private Image _bubbleImage;
         private RectTransform _buttonRow;
         /// <summary>Height of one line of tip text, measured from the real font.</summary>
         private float _lineHeight;
@@ -533,22 +563,23 @@ namespace ClippyAssistant
             _bubble.anchorMin = _bubble.anchorMax = new Vector2(0.5f, 0.5f);
             UIBuilder.SetSize(_bubble, MaxBubbleWidth, BubblePadding * 2f + MinColumnHeight);
 
-            // The tail is the tooltip triangle Besiege points at whatever a tooltip
-            // is describing -- exactly the job it does here.
+            // Drawn here rather than taken from UIFactory, which has the triangle
+            // Besiege points at what a tooltip describes but nothing notched to sit
+            // against a corner. See UIBuilder.TailSprite for why the notch matters.
             Image tail = new GameObject("Tail", typeof(RectTransform)).AddComponent<Image>();
             tail.rectTransform.SetParent(_bubble, false);
-            tail.sprite = UIF.Sprite("Triangle");
+            tail.sprite = UIBuilder.TailSprite(TailNotch);
             tail.raycastTarget = false;
             // An Image with no sprite draws an opaque white quad, which is worse
             // than no tail at all -- so if the sprite is missing, draw nothing.
             tail.enabled = tail.sprite != null;
-            Image bubbleImage = bubble.GetComponent<Image>();
-            if (bubbleImage != null)
+            _bubbleImage = bubble.GetComponent<Image>();
+            if (_bubbleImage != null)
             {
-                tail.color = bubbleImage.color;
+                tail.color = _bubbleImage.color;
             }
             _tail = tail.rectTransform;
-            UIBuilder.SetSize(_tail, TailSize, TailSize);
+            UIBuilder.SetSize(_tail, TailWidth, TailLength);
 
             GameObject text = UIF.Spawn(UIF.TextPrefab, _bubble);
             _bubbleText = UIF.Caption(text, string.Empty, TipFontSize, TextAnchor.UpperLeft);
@@ -1360,8 +1391,14 @@ namespace ClippyAssistant
         }
 
         /// <summary>
-        /// Places the bubble on whichever side of the character has room, and points
-        /// the tail back at the character.
+        /// Places the bubble diagonally off whichever corner of the character has
+        /// room, squares the corner nearest the character, and aims the tail from
+        /// that corner at the character's middle.
+        ///
+        /// Diagonally rather than squarely to one side because the tail leaves from
+        /// a corner: a bubble level with the character would need a tail that
+        /// leaves sideways and then turns, and a bubble directly above it would
+        /// have its corner pointing at empty air beside the head.
         /// </summary>
         private void LayoutBubble()
         {
@@ -1373,56 +1410,65 @@ namespace ClippyAssistant
             bool onLeft = _settings.AnchorX > 0.5f;    // character on the right -> bubble left
             bool above = _settings.AnchorY < 0.72f;
 
-            float offsetX = _pack.DrawWidth * 0.30f;
-            float offsetY = _pack.DrawHeight * 0.32f;
+            // The pivot is the corner nearest the character, so positioning the
+            // bubble and choosing which corner the tail leaves from are one
+            // decision, and the offset below is that corner's own position.
+            //
+            // The same offset on both axes, taken from the character's longer side
+            // so it clears the artwork either way. Equal is what puts the character
+            // on the corner's own diagonal, and the tail needs that: its notch is a
+            // right angle cut to sit in that corner, which only fits if the tail
+            // leaves along the line that bisects it.
+            Vector2 corner = new Vector2(onLeft ? 1f : 0f, above ? 0f : 1f);
+            float offset = BubbleOffset * Mathf.Max(_pack.DrawWidth, _pack.DrawHeight);
+            _bubble.pivot = corner;
+            _bubble.anchoredPosition = new Vector2((onLeft ? -offset : offset),
+                                                   (above ? offset : -offset));
 
-            _bubble.pivot = new Vector2(onLeft ? 1f : 0f, above ? 0f : 1f);
-            _bubble.anchoredPosition = new Vector2(onLeft ? -offsetX : offsetX,
-                                                   above ? offsetY : -offsetY);
+            if (_bubbleImage != null)
+            {
+                Sprite shape = UIBuilder.BubbleSprite(onLeft, !above);
+                if (shape != null)
+                {
+                    _bubbleImage.sprite = shape;
+                    _bubbleImage.type = Image.Type.Sliced;
+                }
+            }
 
+            PointTail(corner);
+        }
+
+        /// <summary>
+        /// Aims the tail out of <paramref name="corner"/> at the character's centre.
+        ///
+        /// The direction is read off the corner rather than measured back to the
+        /// character: the bubble is placed the same distance out on both axes, so
+        /// the character's centre is on that corner's diagonal by construction, and
+        /// taking the diagonal directly is what guarantees the notch and the corner
+        /// it sits in are the same right angle. Measuring instead would let a
+        /// rounding difference tilt the tail and open a hairline along one side.
+        /// </summary>
+        private void PointTail(Vector2 corner)
+        {
             if (_tail == null)
             {
                 return;
             }
 
-            // The tail straddles the bubble's edge rather than sitting inside it,
-            // which is how UIFactory places this same triangle on its tooltips:
-            // anchored to the edge with the pivot at the triangle's base, so the
-            // base lies on the edge and the body points outwards.
-            //
-            // Where along that edge is worked out from the actual geometry rather
-            // than a fixed fraction. The character sits at the origin of _root and
-            // the bubble is offset from it, so its position in the bubble's own
-            // width is just arithmetic -- and that is what makes the tail point at
-            // the assistant instead of merely near it.
-            //
-            // The bubble carries its own scale now, so its footprint around the
-            // character is its size times that scale; the anchored position is not
-            // scaled, since it is measured in the character's space.
-            float width = Mathf.Max(1f, _bubble.sizeDelta.x);
-            float height = Mathf.Max(1f, _bubble.sizeDelta.y);
-            float scale = Mathf.Max(0.01f, _bubble.localScale.x);
-            float spanX = width * scale;
-            float spanY = height * scale;
-            float bubbleLeft = _bubble.anchoredPosition.x - _bubble.pivot.x * spanX;
-            float bubbleBottom = _bubble.anchoredPosition.y - _bubble.pivot.y * spanY;
-            float bubbleTop = bubbleBottom + spanY;
+            // A corner of 0 is an edge the character is beyond, so the aim runs
+            // negative on that axis; a corner of 1, positive.
+            Vector2 aim = new Vector2(corner.x * 2f - 1f, corner.y * 2f - 1f).normalized;
 
-            // Keep the tail clear of the rounded corners. A fraction of the edge, so
-            // the scale cancels and both sides of the comparison stay in one space.
-            float margin = Mathf.Clamp01(TailSize * 0.9f / width);
-            float along = Mathf.Clamp((0f - bubbleLeft) / spanX, margin, 1f - margin);
-
-            // Which edge faces the character decides everything else.
-            bool characterAbove = 0f >= bubbleTop;
-
-            _tail.anchorMin = _tail.anchorMax = new Vector2(along, characterAbove ? 1f : 0f);
-            _tail.pivot = new Vector2(0.5f, 0f);
+            _tail.anchorMin = _tail.anchorMax = corner;
+            // The notch, which is where the tail touches the bubble and so both
+            // what it hangs from and what it turns about.
+            _tail.pivot = new Vector2(0.5f, TailNotch);
             _tail.anchoredPosition = Vector2.zero;
-            _tail.sizeDelta = new Vector2(TailSize, TailSize);
-            // The sprite points up; mirroring about the base flips it to point down
-            // and moves the body to the other side of the edge in one go.
-            _tail.localScale = new Vector3(1f, characterAbove ? 1f : -1f, 1f);
+            _tail.sizeDelta = new Vector2(TailWidth, TailLength);
+            _tail.localScale = Vector3.one;
+            // The sprite points up, hence the quarter turn taken off the aim.
+            _tail.localRotation = Quaternion.Euler(
+                0f, 0f, Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg - 90f);
         }
 
         // -- pointer handling --------------------------------------------------------
