@@ -21,6 +21,14 @@ namespace ClippyAssistant
         private const string ExtraPrefix = DirName + "/settings-";
 
         /// <summary>
+        /// Answers that belong to the player rather than to any one assistant, and so
+        /// have nowhere sensible to live in a per-assistant file. A file of its own
+        /// rather than a corner of the original assistant's, because that assistant
+        /// can be reset, and being reset should not un-answer a question.
+        /// </summary>
+        private const string SharedFileName = DirName + "/shared.txt";
+
+        /// <summary>
         /// Which assistant these settings belong to. Zero is the one that has always
         /// been there and keeps the original file name; every assistant added since
         /// gets a number and a file of its own, so each is customised on its own and
@@ -139,6 +147,105 @@ namespace ClippyAssistant
         /// assistant comes back without its settings or settings linger with no
         /// assistant to own them.
         /// </summary>
+        // -- shared, mod-wide answers ------------------------------------------------
+
+        private static bool _crowdAccepted;
+        private static bool _crowdRead;
+
+        /// <summary>
+        /// True once the player has been warned that a crowd of assistants is a lot
+        /// and has said to go ahead anyway. While it stands the "+" stops asking, on
+        /// every assistant and across restarts -- which is the point: being asked the
+        /// same question every time you answer it is worse than never being asked.
+        ///
+        /// It stands only as long as the crowd does. See
+        /// <see cref="Assistants.MustAskBeforeAdding"/>, which is what clears it.
+        /// </summary>
+        public static bool CrowdAccepted
+        {
+            get
+            {
+                if (!_crowdRead)
+                {
+                    _crowdRead = true;
+                    try
+                    {
+                        if (Modding.ModIO.ExistsFile(SharedFileName, true))
+                        {
+                            TextConfig cfg = TextConfig.Parse(
+                                Modding.ModIO.ReadAllText(SharedFileName, true));
+                            _crowdAccepted = cfg.GetBool("crowd_accepted", false);
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        // Unreadable reads as unanswered: the cost is being asked
+                        // once more, against silently lifting a limit nobody lifted.
+                        Log.Warn("Could not read " + SharedFileName + ": " + e.Message);
+                    }
+                }
+                return _crowdAccepted;
+            }
+        }
+
+        /// <summary>Records the answer, so it is not asked for again.</summary>
+        public static void AcceptCrowd()
+        {
+            if (CrowdAccepted)
+            {
+                return;
+            }
+            SaveCrowd(true);
+            Log.Console("The \"+\" will not ask again while there are that many. " +
+                        "Set crowd_accepted = false in " + SharedFileName +
+                        " to bring the question back sooner.");
+        }
+
+        /// <summary>
+        /// Forgets the answer, so the question comes back. Quiet, unlike accepting:
+        /// this happens as a consequence of removing assistants rather than of
+        /// anything the player did to the question, and announcing it would be
+        /// answering something nobody asked.
+        /// </summary>
+        public static void ForgetCrowd()
+        {
+            if (!CrowdAccepted)
+            {
+                return;
+            }
+            SaveCrowd(false);
+        }
+
+        private static void SaveCrowd(bool accepted)
+        {
+            _crowdAccepted = accepted;
+            _crowdRead = true;
+            try
+            {
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("# ClippyAssistant answers that are not any one assistant's.");
+                sb.AppendLine();
+                sb.AppendLine("# Whether you have told the \"+\" to stop asking about going");
+                sb.AppendLine("# past " + Assistants.Comfortable + " assistants. It asks again by " +
+                              "itself once there are");
+                sb.AppendLine("# fewer than that again, so this is only worth editing to be");
+                sb.AppendLine("# asked sooner.");
+                sb.AppendLine("crowd_accepted = " + (accepted ? "true" : "false"));
+
+                if (!Modding.ModIO.ExistsDirectory(DirName, true))
+                {
+                    Modding.ModIO.CreateDirectory(DirName, true);
+                }
+                Modding.ModIO.WriteAllText(SharedFileName, sb.ToString(), true);
+            }
+            catch (Exception e)
+            {
+                // The answer still stands for this session; it just will not outlive
+                // it. Better than refusing the click the player has already made.
+                Log.Warn("Could not save " + SharedFileName + ": " + e.Message);
+            }
+        }
+
         public static List<int> Saved()
         {
             List<int> ids = new List<int>();

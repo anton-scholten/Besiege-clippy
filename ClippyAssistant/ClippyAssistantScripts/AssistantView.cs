@@ -48,6 +48,16 @@ namespace ClippyAssistant
         /// this much brighter.
         /// </summary>
         private const string TermColour = "19F5C8";
+        /// <summary>
+        /// The same green as a colour, for the two places an assistant's number is
+        /// drawn: the badge on its corner and the number in its window's title.
+        ///
+        /// Derived from the string rather than written out again, because the two
+        /// have to stay the same green -- the number is doing what a term in a tip
+        /// does, naming the thing being talked about, and it only reads that way
+        /// while it is the colour tips name things in.
+        /// </summary>
+        private static readonly Color TermTint = Hex(TermColour);
         private const int TipFontSize = 21;
         private const int ButtonFontSize = 18;
 
@@ -64,8 +74,19 @@ namespace ClippyAssistant
         private const float TopBarHeight = 50f;
         /// <summary>How far each assistant's window opens from the one before it.</summary>
         private const float WindowCascade = 34f;
-        /// <summary>The number badge on a numbered assistant's corner.</summary>
+        /// <summary>The number badge over a numbered assistant.</summary>
         private const float BadgeSize = 34f;
+        /// <summary>
+        /// How much of the window's shade the badge keeps. Well under half, so it
+        /// stays recognisably the same colour without being the same brightness.
+        /// </summary>
+        private const float BadgeDarkening = 0.25f;
+        /// <summary>
+        /// And the least see-through it is allowed to be. The window's own alpha is
+        /// let through when it is already higher than this, so a fully opaque theme
+        /// gives a fully opaque badge.
+        /// </summary>
+        private const float BadgeOpacity = 0.92f;
         private const int BadgeFontSize = 20;
         /// <summary>
         /// How much of a top-bar button its icon covers. Measured off the close
@@ -86,6 +107,25 @@ namespace ClippyAssistant
         private const int TooltipFontSize = 16;
         /// <summary>How long the "+" holds up its refusal before taking it down.</summary>
         private const float AddWarningSeconds = 2.75f;
+        /// <summary>
+        /// And how long it holds up its question. Longer, because this one has to be
+        /// read and then answered, and a prompt that vanishes as the pointer reaches
+        /// it is worse than no prompt. Clicking the "+" again brings it back.
+        /// </summary>
+        private const float AddQuestionSeconds = 8f;
+        /// <summary>The tick in that question, sized like the "?" ring on a row.</summary>
+        private const float AddTickSize = 22f;
+        /// <summary>
+        /// Width kept clear at the right-hand end of that question for the tick.
+        ///
+        /// Not the tick's width plus a margin either side, which is what it looks
+        /// like: the bubble is drawn twenty pixels past the panel this is measured
+        /// against (see <see cref="AddPopupTick"/>), so of these thirty-eight the
+        /// tick itself only takes the last eighteen. The other twenty are the gap
+        /// between the last word and the tick -- near enough the sixteen between
+        /// the tick and the bubble's edge, so it sits between the two evenly.
+        /// </summary>
+        private const float AddTickReserve = AddTickSize + TooltipPadding;
         /// <summary>The "?" ring after a row label: about the height of the label.</summary>
         private const float HelpBadgeSize = 22f;
         private const float HelpBadgeGap = 10f;
@@ -116,6 +156,12 @@ namespace ClippyAssistant
         /// <summary>The top bar's "+": another assistant, like this one.</summary>
         public Action AddClicked;
 
+        /// <summary>
+        /// The tick in the warning the "+" puts up once there are plenty: add it
+        /// anyway, and stop asking.
+        /// </summary>
+        public Action AddAnywayClicked;
+
         /// <summary>The red bin: clear out every assistant that was added.</summary>
         public Action RemoveOthersClicked;
 
@@ -135,6 +181,13 @@ namespace ClippyAssistant
         /// assistants there may be is not this view's business.
         /// </summary>
         public string AddFullHint = "No room for another one";
+
+        /// <summary>
+        /// What the "+" asks before adding another once there are plenty of them.
+        /// Set by the assistant, like <see cref="AddFullHint"/>, and phrased as a
+        /// question because the tick beside it is the answer.
+        /// </summary>
+        public string AddManyHint = "That is already plenty.\nAdd more, and stop asking?";
 
         public Action SettingsChanged;
 
@@ -193,9 +246,16 @@ namespace ClippyAssistant
         private RectTransform _addButton;
         private bool _hasOthers;
 
-        /// <summary>The red note above the "+", and when it comes down. See WarnCannotAdd.</summary>
-        private RectTransform _addWarning;
-        private float _addWarningUntil;
+        /// <summary>
+        /// The two red notes the "+" can put up over itself: the question it asks
+        /// once there are plenty, and the flat refusal at the ceiling. Only ever one
+        /// at a time -- you are either past the ceiling or you are not -- so one
+        /// field tracks whichever is up and one clock takes it down again.
+        /// </summary>
+        private RectTransform _addQuestion;
+        private RectTransform _addFullNote;
+        private RectTransform _addPopup;
+        private float _addPopupUntil;
 
         private Toggle _autoTipsToggle;
         private UnityEngine.UI.Slider _intervalSlider;
@@ -622,14 +682,21 @@ namespace ClippyAssistant
         }
 
         /// <summary>
-        /// The assistant's number, on its top-right corner, shown only while its own
-        /// options window is open.
+        /// The assistant's number, over its head, shown only while its own options
+        /// window is open.
         ///
         /// With several assistants out and their windows looking alike, the window
         /// says which one it belongs to (its title is numbered) but the assistant
         /// does not -- so opening a window points at the character it will change.
         /// The original has no number and so gets no badge: it is the one that is
         /// left when the numbered ones have identified themselves.
+        ///
+        /// Dead centre of the character rather than off in a corner: a badge over
+        /// the middle of a character reads as belonging to that character even in
+        /// a crowd, where one hung off a corner is as close to its neighbour as to
+        /// its owner. It covers part of the artwork, which is the point -- it is
+        /// only up while that character's window is open, and it is answering
+        /// "which one is this window about".
         /// </summary>
         private void BuildNumberBadge()
         {
@@ -639,7 +706,7 @@ namespace ClippyAssistant
             }
 
             RectTransform rect = UIBuilder.CreateRect("Number", _character);
-            rect.anchorMin = rect.anchorMax = new Vector2(1f, 1f);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.pivot = new Vector2(0.5f, 0.5f);
             UIBuilder.SetSize(rect, BadgeSize, BadgeSize);
             rect.anchoredPosition = Vector2.zero;
@@ -668,6 +735,7 @@ namespace ClippyAssistant
             if (label != null)
             {
                 label.raycastTarget = false;
+                label.color = TermTint;
                 UIF.Stretch(label.rectTransform, 0f, 0f);
             }
 
@@ -677,13 +745,21 @@ namespace ClippyAssistant
         }
 
         /// <summary>
-        /// Paints the badge the colour of the options window, transparency included.
+        /// Paints the badge a much darker version of the options window's colour.
         ///
-        /// Read off the window rather than named as a constant: the window is a
-        /// UIFactory prefab, its shade is whatever that prefab was authored with, and
-        /// a number copied out of the palette by hand would be a guess that stops
-        /// matching the day the prefab changes. The badge is only ever on screen
-        /// while the window is, so there is always something to read it from.
+        /// The shade is read off the window rather than named as a constant: the
+        /// window is a UIFactory prefab, its colour is whatever that prefab was
+        /// authored with, and a number copied out of the palette by hand would be a
+        /// guess that stops matching the day the prefab changes. The badge is only
+        /// ever on screen while the window is, so there is always something to read
+        /// it from.
+        ///
+        /// Darkened rather than copied, and made near-opaque, because of where the
+        /// badge sits: over the middle of the character, against artwork that could
+        /// be any colour at all. The window's own shade is chosen to sit on a game
+        /// scene and is far too light for that -- a green number on it, over a pale
+        /// character showing through, is the one combination here that stops being
+        /// readable.
         /// </summary>
         private void MatchWindowTint()
         {
@@ -711,7 +787,11 @@ namespace ClippyAssistant
             }
             if (source != null)
             {
-                _badgeBackground.color = source.color;
+                Color tint = source.color;
+                _badgeBackground.color = new Color(tint.r * BadgeDarkening,
+                                                   tint.g * BadgeDarkening,
+                                                   tint.b * BadgeDarkening,
+                                                   Mathf.Max(tint.a, BadgeOpacity));
             }
         }
 
@@ -726,8 +806,10 @@ namespace ClippyAssistant
             _window = null;
             _content = null;
             _windowHeight = 0f;
-            _addWarning = null;
-            _addWarningUntil = 0f;
+            _addQuestion = null;
+            _addFullNote = null;
+            _addPopup = null;
+            _addPopupUntil = 0f;
             ForgetRowControls();
             PanelVisible = false;
         }
@@ -1418,6 +1500,13 @@ namespace ClippyAssistant
                 {
                     RefreshPanel();
                 }
+                else
+                {
+                    // Closing the window is walking away from the question the "+"
+                    // asked. Left up, it would be waiting there on the next open,
+                    // answering a click made minutes ago.
+                    DismissAddPopup();
+                }
             }
         }
 
@@ -1707,13 +1796,29 @@ namespace ClippyAssistant
             topBar.SetAsLastSibling();
 
             // Numbered past the first, so that two windows open at once say which
-            // assistant each belongs to.
+            // assistant each belongs to. The number is green and the word is not,
+            // so the digits carry the difference between the two windows and the
+            // eye lands on them rather than reading the whole title twice.
             Transform title = topBar.FindChild("Text");
             if (title != null)
             {
-                string name = _settings.Id == 0 ? "Assistant" : "Assistant " + _settings.Id;
-                UIF.Caption(title.gameObject, BesiegeSkin.Caption(name), TitleFontSize,
-                            TextAnchor.MiddleCenter);
+                // Markup goes on after the upper-casing, not through it: Unity's
+                // rich text tags are lower case only, and a capitalised one is
+                // printed rather than obeyed.
+                string name = BesiegeSkin.Caption("Assistant");
+                if (_settings.Id != 0)
+                {
+                    name += " " + Green(_settings.Id.ToString(
+                        System.Globalization.CultureInfo.InvariantCulture));
+                }
+                Text titleText = UIF.Caption(title.gameObject, name, TitleFontSize,
+                                             TextAnchor.MiddleCenter);
+                if (titleText != null)
+                {
+                    // The prefab's own setting decides whether that tag is text or
+                    // markup, and this one is ours to say.
+                    titleText.supportRichText = true;
+                }
             }
 
             Transform close = topBar.FindChild("CloseButton");
@@ -1832,6 +1937,29 @@ namespace ClippyAssistant
             }
         }
 
+        /// <summary>Wraps a run of text in the green tips name things in.</summary>
+        private static string Green(string text)
+        {
+            return "<color=#" + TermColour + ">" + text + "</color>";
+        }
+
+        /// <summary>
+        /// An "RRGGBB" string as a colour, so a shade written once for rich-text
+        /// markup can also be handed to a label that has no markup in it.
+        /// </summary>
+        private static Color Hex(string rrggbb)
+        {
+            int packed;
+            if (!int.TryParse(rrggbb, System.Globalization.NumberStyles.HexNumber,
+                              System.Globalization.CultureInfo.InvariantCulture, out packed))
+            {
+                return Color.white;
+            }
+            return new Color(((packed >> 16) & 0xFF) / 255f,
+                             ((packed >> 8) & 0xFF) / 255f,
+                             (packed & 0xFF) / 255f, 1f);
+        }
+
         /// <summary>
         /// The red Besiege letters the close button's X in, read off that X rather
         /// than mixed here: it is the game's own colour for "this one is different",
@@ -1917,6 +2045,26 @@ namespace ClippyAssistant
         /// </summary>
         private RectTransform BuildTooltipPanel(Transform parent, Vector2 anchor, string text)
         {
+            return BuildTooltipPanel(parent, anchor, text, 0f);
+        }
+
+        /// <param name="reserve">
+        /// Width to keep clear at the right-hand end, for a caller that puts a
+        /// control there. Done here rather than by widening the panel afterwards
+        /// because this is where the panel's width is decided at all, and a width
+        /// written over a fitter would not survive the next layout pass.
+        ///
+        /// Which of the two ways it is done matters. UI Factory's tooltip carries a
+        /// VerticalLayoutGroup and a ContentSizeFitter, so it never reaches the
+        /// manual branch below and the panel is drawn tight around the words -- ask
+        /// it for a clear right-hand end by widening the group's right padding, which
+        /// is the only instruction a self-sizing panel takes. Setting the width
+        /// instead does nothing at all, which is how the tick ended up on top of the
+        /// text.
+        /// </param>
+        private RectTransform BuildTooltipPanel(Transform parent, Vector2 anchor, string text,
+                                                float reserve)
+        {
             GameObject visual = UIF.Spawn(UIF.TooltipPrefab, parent);
             if (visual == null)
             {
@@ -1948,32 +2096,69 @@ namespace ClippyAssistant
 
                 float oneLine = LineHeight(label);
                 float width = Mathf.Max(rect.sizeDelta.x,
-                    Mathf.Min(label.preferredWidth + TooltipPadding * 2f, MaxTooltipWidth));
+                    Mathf.Min(label.preferredWidth + TooltipPadding * 2f + reserve,
+                              MaxTooltipWidth));
                 rect.sizeDelta = new Vector2(width, rect.sizeDelta.y);
-                UIF.Stretch(UIF.Rect(label.gameObject), TooltipPadding, 0f);
+
+                // The label is stretched to the panel, so pulling its right edge in
+                // re-centres the words in what is left rather than leaving them
+                // under whatever the caller is about to put there.
+                RectTransform labelRect = UIF.Rect(label.gameObject);
+                UIF.Stretch(labelRect, TooltipPadding, 0f);
+                if (reserve > 0f)
+                {
+                    labelRect.offsetMax = new Vector2(-(TooltipPadding + reserve),
+                                                      labelRect.offsetMax.y);
+                }
 
                 // Only now: how tall the text is depends on how wide the label ended
                 // up, which is what decides where a long line wraps.
                 float grow = Mathf.Max(0f, label.preferredHeight - oneLine);
                 rect.sizeDelta = new Vector2(width, rect.sizeDelta.y + grow);
             }
+            else if (reserve > 0f)
+            {
+                Pad(visual, 0, Mathf.RoundToInt(reserve));
+            }
 
             return rect;
         }
 
         /// <summary>
-        /// The warning hung over the "+" when there is no room for another assistant.
+        /// Widens a self-sizing panel's layout padding, which both makes it bigger
+        /// and keeps its contents out of the space added.
         ///
-        /// A tooltip rather than something the assistant says, and above the button
-        /// rather than below it, because it answers a click on that button and has to
-        /// be read as belonging to it -- the row's other tooltips hang below, so this
-        /// one going the other way is what marks it as an answer rather than a label.
-        /// Red for the same reason the second bin is red, and read off the same X.
+        /// A new RectOffset rather than an edit of the one that is there: the setter
+        /// is what marks the layout dirty, and writing through the existing object
+        /// changes the numbers without anything noticing.
+        /// </summary>
+        private static void Pad(GameObject panel, int vertical, int right)
+        {
+            LayoutGroup group = panel.GetComponent<LayoutGroup>();
+            if (group == null)
+            {
+                return;
+            }
+            RectOffset was = group.padding;
+            group.padding = new RectOffset(was.left, was.right + right,
+                                           was.top + vertical, was.bottom + vertical);
+        }
+
+        /// <summary>
+        /// The two warnings the "+" hangs over itself: the question asked once there
+        /// are plenty of assistants, and the refusal at the ceiling.
         ///
-        /// It is not driven by <see cref="Besiege.UI.Bridge.Tooltip"/>: that handler
-        /// opens on hover, and this has to open on a refused click and on nothing
-        /// else. Only the triangle needs the handler's arithmetic, which is two lines
-        /// -- Dir.Up anchors it to the panel's bottom edge and turns it 180 degrees.
+        /// Tooltips rather than something the assistant says, and above the button
+        /// rather than below it, because they answer a click on that button and have
+        /// to be read as belonging to it -- the row's other tooltips hang below, so
+        /// these going the other way is what marks them as answers rather than
+        /// labels. Red for the same reason the second bin is red, and read off the
+        /// same X.
+        ///
+        /// Neither is driven by <see cref="Besiege.UI.Bridge.Tooltip"/>: that handler
+        /// opens on hover, and these have to open on a click and on nothing else.
+        /// Only the triangle needs the handler's arithmetic, which is two lines --
+        /// Dir.Up anchors it to the panel's bottom edge and turns it 180 degrees.
         /// </summary>
         private void BuildAddWarning(Transform parent)
         {
@@ -1981,28 +2166,146 @@ namespace ClippyAssistant
             {
                 return;
             }
-            _addWarning = BuildTooltipPanel(parent, _addButton.anchorMin, AddFullHint);
-            if (_addWarning == null)
-            {
-                return;
-            }
-            _addWarning.gameObject.name = "AddFullWarning";
+            // Only the question is answerable, so only the question leaves room for
+            // a tick. The refusal is not a choice, and a tick beside it would be
+            // offering to do the thing it has just said it will not do.
+            _addQuestion = BuildAddPopup(parent, "AddManyWarning", AddManyHint,
+                                         AddTickReserve);
+            _addFullNote = BuildAddPopup(parent, "AddFullWarning", AddFullHint, 0f);
 
-            Text label = _addWarning.GetComponentInChildren<Text>(true);
+            AddPopupTick(_addQuestion, delegate
+            {
+                if (AddAnywayClicked != null) { AddAnywayClicked(); }
+            });
+        }
+
+        private RectTransform BuildAddPopup(Transform parent, string name, string text,
+                                            float reserve)
+        {
+            RectTransform panel = BuildTooltipPanel(parent, _addButton.anchorMin, text,
+                                                    reserve);
+            if (panel == null)
+            {
+                return null;
+            }
+            panel.gameObject.name = name;
+
+            Text label = panel.GetComponentInChildren<Text>(true);
             if (label != null)
             {
                 label.color = DangerTint(_closeButton);
             }
 
-            RectTransform triangle = FindDeep(_addWarning, "Triangle");
+            RectTransform triangle = FindDeep(panel, "Triangle");
             if (triangle != null)
             {
                 triangle.anchorMin = triangle.anchorMax = new Vector2(0.5f, 0f);
                 triangle.localRotation = Quaternion.Euler(0f, 0f, 180f);
             }
 
-            PlaceTooltip(_addWarning, _addButton, true);
-            _addWarning.gameObject.SetActive(false);
+            PlaceTooltip(panel, _addButton, true);
+            panel.gameObject.SetActive(false);
+            return panel;
+        }
+
+        /// <summary>
+        /// Puts a tick in the space the panel was built with at its right-hand end.
+        ///
+        /// Placed inside the panel's "Background", not inside the panel itself. The
+        /// two are not the same box: the prefab's root is a bare holder, and the
+        /// bubble you see is a child of it stretched to (0,0)-(1,1) with a size
+        /// delta of 40 by 18 -- so it reaches twenty pixels past the root on each
+        /// side, and nine above and below. Anchor to the root and the tick lands
+        /// thirty-six pixels short of the bubble's right edge, in a box nine pixels
+        /// shorter than the one it looks like it is in. Anchor to the bubble and
+        /// "against the right edge, halfway up" means what it says.
+        ///
+        /// Found by name, the way the triangle already is. The numbers above were
+        /// read out of UI Factory's own bundle; see docs/MODDING-NOTES.md.
+        ///
+        /// White, where the words are red: the red is the warning, and the tick is
+        /// the way past it. A red tick would read as the dangerous option when it is
+        /// the only option the panel offers.
+        /// </summary>
+        private void AddPopupTick(RectTransform panel, Action onClick)
+        {
+            if (panel == null)
+            {
+                return;
+            }
+            RectTransform bubble = FindDeep(panel, "Background");
+            if (bubble == null)
+            {
+                bubble = panel;
+            }
+
+            GameObject button = UIF.Spawn(UIF.IconButtonPrefab, bubble);
+            if (button == null)
+            {
+                return;
+            }
+            button.name = "AddAnyway";
+
+            // Height, not width: the tick with clear air above and below it. Two
+            // lines of text already give more than this, so it does nothing today
+            // and matters if the question ever shortens to one.
+            GrowFor(panel, bubble, AddTickSize + TooltipPadding * 2f);
+
+            RectTransform rect = UIF.Rect(button);
+            rect.anchorMin = rect.anchorMax = new Vector2(1f, 0.5f);
+            rect.pivot = new Vector2(1f, 0.5f);
+            rect.sizeDelta = new Vector2(AddTickSize, AddTickSize);
+            rect.anchoredPosition = new Vector2(-TooltipPadding, 0f);
+
+            Image face = SetIcon(button, UIBuilder.TickSprite(), Color.white);
+            if (face != null && face.gameObject != button)
+            {
+                RectTransform faceRect = UIF.Rect(face.gameObject);
+                faceRect.anchorMin = faceRect.anchorMax = new Vector2(0.5f, 0.5f);
+                faceRect.pivot = new Vector2(0.5f, 0.5f);
+                faceRect.anchoredPosition = Vector2.zero;
+                faceRect.sizeDelta = new Vector2(AddTickSize, AddTickSize);
+            }
+
+            UIF.OnClick(button, onClick);
+            // Its press animation shrinks it, and a click landing on the edge of a
+            // shrunken button misses the button entirely. See UIFactory.
+            UIF.KeepClickable(button);
+        }
+
+        /// <summary>
+        /// Makes a panel tall enough that <paramref name="box"/> -- the bubble drawn
+        /// inside it -- has room for something <paramref name="wanted"/> high.
+        ///
+        /// The shortfall is measured on the box rather than worked out from the
+        /// panel, because the two differ by whatever inset the prefab puts between
+        /// them, and it is given to the layout where there is one for the same
+        /// reason the width is: a panel that sizes itself ignores a height written
+        /// straight onto it.
+        /// </summary>
+        private static void GrowFor(RectTransform panel, RectTransform box, float wanted)
+        {
+            if (panel == null || box == null)
+            {
+                return;
+            }
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panel);
+            float shortfall = wanted - box.rect.height;
+            if (shortfall <= 0f)
+            {
+                return;
+            }
+
+            if (panel.GetComponent<LayoutGroup>() != null)
+            {
+                // Split, so what is inside stays where it was rather than being
+                // pushed off centre by room made under it.
+                Pad(panel.gameObject, Mathf.CeilToInt(shortfall * 0.5f), 0);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(panel);
+                return;
+            }
+            panel.sizeDelta = new Vector2(panel.sizeDelta.x,
+                                          panel.sizeDelta.y + shortfall);
         }
 
         /// <summary>
@@ -2012,30 +2315,55 @@ namespace ClippyAssistant
         /// </summary>
         public void WarnCannotAdd(float now)
         {
-            if (_addWarning == null || _addButton == null)
+            ShowAddPopup(_addFullNote, now, AddWarningSeconds);
+        }
+
+        /// <summary>
+        /// Asks over the "+" whether to go on adding. Answered by the tick, which is
+        /// the only way past it -- letting the warning time out leaves the question
+        /// unanswered, and clicking the "+" again asks it again.
+        /// </summary>
+        public void AskToAddAnyway(float now)
+        {
+            ShowAddPopup(_addQuestion, now, AddQuestionSeconds);
+        }
+
+        /// <summary>Takes down whichever warning is up, an answer having arrived.</summary>
+        public void DismissAddPopup()
+        {
+            _addPopupUntil = 0f;
+            if (_addPopup != null)
+            {
+                _addPopup.gameObject.SetActive(false);
+                _addPopup = null;
+            }
+        }
+
+        private void ShowAddPopup(RectTransform panel, float now, float seconds)
+        {
+            if (panel == null || _addButton == null)
             {
                 return;
             }
-            PlaceTooltip(_addWarning, _addButton, true);
-            _addWarning.SetAsLastSibling();
-            _addWarning.gameObject.SetActive(true);
-            _addWarningUntil = now + AddWarningSeconds;
+            DismissAddPopup();
+            PlaceTooltip(panel, _addButton, true);
+            panel.SetAsLastSibling();
+            panel.gameObject.SetActive(true);
+            _addPopup = panel;
+            _addPopupUntil = now + seconds;
         }
 
         /// <summary>
         /// Per-frame housekeeping for anything here that is on a clock. Only the
-        /// "+" warning is, and it takes itself down rather than waiting to be
-        /// dismissed: nothing was asked of the player, so nothing should be.
+        /// "+" warnings are, and they take themselves down rather than waiting to be
+        /// dismissed: the refusal asks nothing of the player, and the question can
+        /// be left unanswered, which is a "no".
         /// </summary>
         public void Tick(float now)
         {
-            if (_addWarningUntil > 0f && now >= _addWarningUntil)
+            if (_addPopupUntil > 0f && now >= _addPopupUntil)
             {
-                _addWarningUntil = 0f;
-                if (_addWarning != null)
-                {
-                    _addWarning.gameObject.SetActive(false);
-                }
+                DismissAddPopup();
             }
         }
 

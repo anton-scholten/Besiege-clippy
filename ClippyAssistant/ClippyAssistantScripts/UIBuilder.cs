@@ -325,6 +325,7 @@ namespace ClippyAssistant
         private static Sprite _recentre;
         private static Sprite _helpRing;
         private static Sprite _die;
+        private static Sprite _tick;
 
         /// <summary>
         /// The waste bin on the options window's top bar: handle, lid and a tapered
@@ -352,6 +353,16 @@ namespace ClippyAssistant
                 _plus = DrawIcon("PlusIcon", Plus);
             }
             return _plus;
+        }
+
+        /// <summary>The tick that answers the "+" when it asks whether you are sure.</summary>
+        public static Sprite TickSprite()
+        {
+            if (_tick == null)
+            {
+                _tick = DrawIcon("TickIcon", Tick);
+            }
+            return _tick;
         }
 
         /// <summary>The reload arrow: a ring with a bite out of it and an arrowhead.</summary>
@@ -467,6 +478,37 @@ namespace ClippyAssistant
                                 float bottom, float top)
         {
             return x >= left && x <= right && y >= bottom && y <= top;
+        }
+
+        /// <summary>
+        /// The tick: a short stroke down to the left and a long one up to the right,
+        /// meeting low and left of centre the way a written one does.
+        ///
+        /// Weighted like the plus rather than the bin, and for the same reason --
+        /// two strokes matched to a drawing made of a dozen read as the lighter of
+        /// the two. Its ends are round because it is drawn as distance from a line,
+        /// which is what the plus's square corners would look wrong beside.
+        /// </summary>
+        private static bool Tick(float x, float y)
+        {
+            return NearLine(x, y, 0.10f, 0.55f, 0.38f, 0.24f) ||
+                   NearLine(x, y, 0.38f, 0.24f, 0.90f, 0.80f);
+        }
+
+        /// <summary>Within half a stroke of the segment ab, round ends included.</summary>
+        private static bool NearLine(float x, float y, float ax, float ay,
+                                     float bx, float by)
+        {
+            const float half = 0.125f * 0.5f;
+            float dx = bx - ax;
+            float dy = by - ay;
+            float length = dx * dx + dy * dy;
+            float along = length <= 0f
+                ? 0f
+                : Mathf.Clamp01(((x - ax) * dx + (y - ay) * dy) / length);
+            float px = x - (ax + dx * along);
+            float py = y - (ay + dy * along);
+            return px * px + py * py <= half * half;
         }
 
         // The reload arrow. The ring is centred a little below the middle because

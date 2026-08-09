@@ -145,6 +145,8 @@ namespace ClippyAssistant
                 : "Remove this assistant\n(for good)";
             _view.AddFullHint = "That's as many assistants\nas this mod will run (" +
                                 Assistants.Limit + ")";
+            _view.AddManyHint = "That's " + Assistants.Comfortable + " assistants already.\n" +
+                                "Add more, and stop asking?";
             HookViewCallbacks();
 
             LoadCharacter(_settings.Character);
@@ -249,18 +251,52 @@ namespace ClippyAssistant
         /// assistant is an ordinary assistant with a number, and nothing about
         /// adding asks which it is.
         ///
-        /// The refusal is the part worth handling. There is a ceiling, and chaining
-        /// adds is exactly how a player reaches it, so it is reached from a window
+        /// What it will not do quietly is the part worth handling, and chaining adds
+        /// is exactly how a player gets there -- so it is reached from a window
         /// belonging to an added assistant more often than not. A line in a console
-        /// nobody has open reads as a dead button, so the "+" answers over itself.
+        /// nobody has open reads as a dead button, so the "+" answers over itself:
+        /// a question once there are plenty, and a flat refusal at the ceiling.
         /// </summary>
         private void AddAnother()
+        {
+            // Only while there is any point asking: at the ceiling the answer
+            // changes nothing, and being asked to agree to something that is then
+            // refused anyway is worse than being refused outright.
+            if (!Assistants.IsFull && Assistants.MustAskBeforeAdding())
+            {
+                _view.AskToAddAnyway(Now);
+                return;
+            }
+            Add();
+        }
+
+        /// <summary>
+        /// The tick in that question: yes, and stop asking. Recorded before the add
+        /// so that the answer stands even if this particular add fails, and so that
+        /// every other assistant's "+" is already through asking by the time the
+        /// player gets to it.
+        /// </summary>
+        private void AddAnyway()
+        {
+            AssistantSettings.AcceptCrowd();
+            _view.DismissAddPopup();
+            Add();
+        }
+
+        /// <summary>
+        /// The add itself, and the one place that decides what a refusal meant.
+        ///
+        /// The ceiling is re-checked here rather than trusted from the caller: with
+        /// two windows open, the other one can fill the last place between the
+        /// question being asked and the tick being clicked.
+        /// </summary>
+        private void Add()
         {
             if (Assistants.Add(_settings) != null)
             {
                 return;
             }
-            if (Assistants.Count >= Assistants.Limit)
+            if (Assistants.IsFull)
             {
                 _view.WarnCannotAdd(Now);
                 return;
@@ -336,6 +372,7 @@ namespace ClippyAssistant
             _view.ReloadClicked = delegate { Reload(); };
             _view.ResetClicked = delegate { Reset(); };
             _view.AddClicked = delegate { AddAnother(); };
+            _view.AddAnywayClicked = delegate { AddAnyway(); };
             _view.RemoveOthersClicked = delegate { Assistants.RemoveAdded(); };
             _view.RandomizeClicked = delegate { Assistants.RandomizeAll(); };
 

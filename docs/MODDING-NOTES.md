@@ -721,6 +721,37 @@ panel already is — it does not work out a position from the target — so plac
 it is the caller's job. Place it before the handler's `Start` runs, which is
 free: `Start` is the next frame, and building is this one.
 
+**A tooltip's root is not the bubble you see.** The prefab is a bare holder with
+a child called `Background` stretched to `(0,0)-(1,1)` at a size delta of
+**40 by 18** — so the bubble reaches twenty pixels past the root on each side and
+nine above and below — and the label is a *sibling* of that child, not a child of
+it. `Triangle` is inside `Background`, anchored to an edge with a pivot that puts
+it outside. Anything to be placed against the bubble's edge has to be anchored
+inside `Background`; anchor it to the root and it lands 36 px short of the right
+edge, in a box 18 px shorter than the one it appears to be in.
+
+**And the tooltip sizes itself, so you cannot size it.** The root carries a
+`VerticalLayoutGroup` (padding 0, spacing 0, no force-expand) and a
+`ContentSizeFitter` on preferred size both ways; the label carries a fitter of its
+own; `Background` is held out of it all by a `LayoutElement` with `ignoreLayout`.
+The root therefore ends up *exactly* the size of the words, and a `sizeDelta`
+written onto it is discarded at the next layout pass — silently, which is the
+trap. To make room inside one, widen the **layout group's padding**: it is the
+only instruction a self-sizing panel takes, it enlarges the panel and keeps the
+contents out of the space added in one move, and `Background` follows because it
+stretches to the root. Assign a *new* `RectOffset` rather than editing the one
+that is there — the setter is what marks the layout dirty.
+
+Those numbers were read out of UI Factory's own asset bundle rather than guessed:
+`Resources/besiege-ui-prefabs` is a **UnityFS** bundle whose blocks-info and data
+blocks are raw **LZMA** (five props bytes, size known from the block header — feed
+`lzma.FORMAT_ALONE` a synthesised 13-byte header). Inside is an ordinary
+serialized file, except that a bundle **keeps its type trees**, so the reader that
+handles the game's stripped `.assets` files needs to skip them: node count, string
+buffer size, 24 bytes per node, then the buffer. `AssetBundle` (class 142) carries
+the name→object map, `RectTransform` is class 224, and the fields after the
+transform's are anchor min, anchor max, anchored position, size delta, pivot.
+
 Do not parent the panel to the button it explains. `ScaleAnimation` scales the
 button on hover, children and all, and hover is exactly when the tooltip is up.
 Parent it to whatever holds the button.

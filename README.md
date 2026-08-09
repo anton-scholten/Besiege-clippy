@@ -109,11 +109,16 @@ nowhere.
 From then on the two are strangers. Each has its own character, its own settings,
 its own tips and its own timing, and each is configured from its own options
 window (numbered in the title bar, and cascaded so they do not open on top of
-each other). Up to twelve at once, and they all come back after a restart. Any of
-them can add another — an added assistant has the same **+** as the original, and
-uses it the same way — and when there is no room for another, the **+** says so in
-red above itself rather than leaving you clicking a button that has stopped doing
-anything.
+each other). They all come back after a restart, and any of them can add another
+— an added assistant has the same **+** as the original, and uses it the same way.
+
+Past twenty the **+** asks first, in red above itself: *that's 20 assistants
+already, add more and stop asking?* Click the **✓** beside it and it adds one and
+stops asking — on every assistant, and across restarts. Let it time out and
+nothing happens. Clear the screen back below twenty and the question comes back,
+since what you agreed to was a crowd and there isn't one any more. The real
+ceiling is sixty, and there the **+** says so plainly rather than leaving you
+clicking a button that has stopped doing anything.
 
 While a numbered window is open, that assistant wears its number on its top-right
 corner, so it is obvious across a crowded screen which one the window in front of
@@ -187,6 +192,11 @@ same limits apply when editing that file by hand. Each assistant you add writes 
 `settings-2.txt`, `settings-3.txt` and so on beside it — those files *are* the
 record of which assistants exist, so deleting one removes that assistant and
 there is no separate list to get out of step with them.
+
+One thing is not any single assistant's, and lives in `config/shared.txt`:
+whether you have told the **+** to stop asking about a crowd. It clears itself
+once there are fewer than twenty again, so `crowd_accepted = false` is only worth
+setting by hand to be asked sooner.
 
 ## What it says, and when
 

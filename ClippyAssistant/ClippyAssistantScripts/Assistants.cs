@@ -15,8 +15,58 @@ namespace ClippyAssistant
     /// </summary>
     public static class Assistants
     {
-        /// <summary>How many can exist at once. Past this the "+" does nothing.</summary>
-        public const int Limit = 12;
+        /// <summary>
+        /// How many the mod is comfortable running. Past this the "+" asks before it
+        /// adds; answer it and it stops asking until the crowd is gone again. See
+        /// <see cref="MustAskBeforeAdding"/>.
+        ///
+        /// This is a judgement, not a constraint: twenty assistants is already more
+        /// than anyone means to have, and by then the "+" is much more likely to have
+        /// been clicked for fun than on purpose. Nothing breaks above it.
+        /// </summary>
+        public const int Comfortable = 20;
+
+        /// <summary>
+        /// The ceiling proper, which no answer lifts.
+        ///
+        /// Where the number comes from: every assistant gets a canvas sorting order
+        /// of its own, and ids are handed out from a space four times this
+        /// (<see cref="NextId"/>) so that stale settings files do not crowd out live
+        /// assistants. That space has to fit inside the one
+        /// <see cref="UIBuilder.AssistantOrder"/> reserves, or two assistants end up
+        /// sharing a layer and the newer one stops reliably drawing in front.
+        /// </summary>
+        public const int Limit = 60;
+
+        /// <summary>True when the "+" has nothing left to give.</summary>
+        public static bool IsFull
+        {
+            get { return Count >= Limit; }
+        }
+
+        /// <summary>
+        /// True when the next one should be asked about first: there are already
+        /// plenty and the player has not said they know.
+        ///
+        /// Also the place the answer is forgotten, because the answer was about a
+        /// crowd and does not outlive one -- clear the screen back down and the "+"
+        /// starts asking again on the way up.
+        ///
+        /// A method rather than a property because of that: it writes. Asked here,
+        /// on a click, rather than watched for as assistants come and go, since the
+        /// count is only meaningfully below the threshold when the player has put it
+        /// there. It dips below during a restore, which is not a decision, and it
+        /// falls to nothing on the way out of the game, which is not one either.
+        /// </summary>
+        public static bool MustAskBeforeAdding()
+        {
+            if (Count < Comfortable)
+            {
+                AssistantSettings.ForgetCrowd();
+                return false;
+            }
+            return !AssistantSettings.CrowdAccepted;
+        }
 
         private static readonly List<Assistant> Live = new List<Assistant>();
 
