@@ -25,7 +25,7 @@ fatter, hops when it has good news, and screws itself into the floor when you
 dismiss it. They speak in the game's own voices, too: the clips Besiege hands
 those entities, so the sheep bleats and the peasant chops wood.
 `tools/install.sh` builds them from your own copy of the game; see
-[The Sheep and the Peasant](ClippyAssistant/Characters/README.md#the-sheep-and-the-peasant).
+[The Sheep and the Peasant](Clippy/Characters/README.md#the-sheep-and-the-peasant).
 
 ```
 It looks like you're building a siege engine.
@@ -47,7 +47,7 @@ code won't compile and the assistant won't appear, but the game is unaffected.
 ```
 
 Set `BESIEGE_DIR` if your install isn't found automatically. Then start Besiege
-and enable **Clippy Assistant** in the mods menu. The assistant appears once you
+and enable **Clippy** in the mods menu. The assistant appears once you
 enter a level — mods without `LoadInTitleScreen` are loaded at that point, not at
 startup. No restart needed.
 
@@ -120,8 +120,8 @@ since what you agreed to was a crowd and there isn't one any more. The real
 ceiling is sixty, and there the **+** says so plainly rather than leaving you
 clicking a button that has stopped doing anything.
 
-While a numbered window is open, that assistant wears its number on its top-right
-corner, so it is obvious across a crowded screen which one the window in front of
+While a numbered window is open, that assistant wears its number across its
+middle, so it is obvious across a crowded screen which one the window in front of
 you is about to change. The original has no number and so wears nothing — it is
 the one left over when the others have owned up.
 
@@ -187,7 +187,7 @@ paperclip attached to it. Clear the box and the assistant goes straight back to
 normal. `\n` gives you a line break, and the message survives a restart.
 
 Settings are stored under
-`Besiege_Data/Mods/Data/ClippyAssistant_<mod-id>/config/settings.txt`, and the
+`Besiege_Data/Mods/Data/Clippy_<mod-id>/config/settings.txt`, and the
 same limits apply when editing that file by hand. Each assistant you add writes a
 `settings-2.txt`, `settings-3.txt` and so on beside it — those files *are* the
 record of which assistants exist, so deleting one removes that assistant and
@@ -200,7 +200,7 @@ setting by hand to be asked sooner.
 
 ## What it says, and when
 
-Tips come from plain text files in `ClippyAssistant/Tips/`. There are three kinds:
+Tips come from plain text files in `Clippy/Tips/`. There are three kinds:
 
 **Idle tips**, drawn from a pool chosen by where you are — `mainmenu.txt`,
 `levelselect.txt`, `builder.txt`, `simulation.txt` — on a timer you control. The
@@ -232,7 +232,7 @@ moment it speaks — rebind flip to `G` and the tip says `G`. Each key is drawn 
 a box, the way Besiege boxes the key in a block's tooltip. Bindings you've
 cleared are reported as *unbound* rather than quoted from the defaults, and mod
 keys work the same way, including this mod's own. See
-[ClippyAssistant/Tips/README.md](ClippyAssistant/Tips/README.md) for the syntax.
+[Clippy/Tips/README.md](Clippy/Tips/README.md) for the syntax.
 
 **Tips follow what you're doing.** Things that happen raise a *topic*, and a tip
 matching a live topic usually jumps the queue — place a flamethrower and the next
@@ -268,11 +268,11 @@ that comments on everything you do is worse than one that sometimes does.
 
 Editing any of these files needs no rebuild — hit the **reload arrow** in the
 options window's top bar. Format and the full topic list:
-[`ClippyAssistant/Tips/README.md`](ClippyAssistant/Tips/README.md).
+[`Clippy/Tips/README.md`](Clippy/Tips/README.md).
 
 ## Swapping the character
 
-Everything visual lives in `ClippyAssistant/Characters/<name>/`: the sprite
+Everything visual lives in `Clippy/Characters/<name>/`: the sprite
 sheets, the speech bubble skin, the buttons, the options panel background. A pack
 is a folder plus a `character.txt` describing it. Install one by dropping the
 folder in; select it from the options panel.
@@ -326,7 +326,7 @@ same principle as the agents: everyone running this mod owns Besiege, and
 building the packs from their own copy also means they match the version they
 are playing.
 
-See [`ClippyAssistant/Characters/README.md`](ClippyAssistant/Characters/README.md)
+See [`Clippy/Characters/README.md`](Clippy/Characters/README.md)
 for both formats, including the mood-to-animation mapping and how to override it.
 
 To regenerate the default pack:
@@ -351,10 +351,10 @@ a wilder pose and the art re-fits itself instead of quietly clipping.
 ## How it's built
 
 ```
-ClippyAssistant/                  the folder Besiege loads
+Clippy/                  the folder Besiege loads
   Mod.xml                         manifest: assembly, keys, icon resources
-  ClippyAssistantScripts.dll      built by tools/build.sh (not in git)
-  ClippyAssistantScripts/*.cs     mod source
+  ClippyScripts.dll      built by tools/build.sh (not in git)
+  ClippyScripts/*.cs     mod source
     UIFactory.cs                  the only file that talks to UI Factory 3
     AssistantView.cs              character, speech bubble, options window
     Assistants.cs                 the only file that knows there are several

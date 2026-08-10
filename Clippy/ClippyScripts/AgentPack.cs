@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// Loads a character in the clippy.js agent format.

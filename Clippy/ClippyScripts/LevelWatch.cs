@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// Watches what is happening in the level and turns it into topics.

@@ -1,7 +1,7 @@
 ﻿<Mod>
 
 	<!-- General information about the mod. -->
-	<Name>Clippy Assistant</Name>
+	<Name>Clippy</Name>
 	<Author>wizz6rd</Author>
 	<Version>1.0.0</Version>
 
@@ -37,7 +37,7 @@ assistant simply will not appear -- the game itself is unaffected.
 	<LoadOrder>0</LoadOrder>
 
 	<!-- Custom code, built ahead of time by tools/build.sh from the .cs files in
-	     ClippyAssistantScripts/ (which are shipped alongside it, as the source).
+	     ClippyScripts/ (which are shipped alongside it, as the source).
 
 	     This is deliberately NOT a ScriptAssembly. That would have the game
 	     compile the sources at mod-load time, against the assemblies loaded at
@@ -46,7 +46,7 @@ assistant simply will not appear -- the game itself is unaffected.
 	     lazily, when the type is first used, by which point UI Factory is loaded.
 	     Every UI Factory dependent on the Workshop ships a .dll for this reason. -->
 	<Assemblies>
-		<Assembly path="ClippyAssistantScripts.dll" />
+		<Assembly path="ClippyScripts.dll" />
 	</Assemblies>
 
 	<!-- Rebindable in Besiege's own controls screen. Ctrl+J and Ctrl+L are both

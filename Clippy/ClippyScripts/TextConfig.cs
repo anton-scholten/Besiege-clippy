@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// Tiny "key = value" text parser.

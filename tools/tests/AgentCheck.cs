@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using ClippyAssistant;
+using Clippy;
 
 public class AgentCheck {
     public static void Main(string[] args) {

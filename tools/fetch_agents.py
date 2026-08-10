@@ -7,7 +7,7 @@
 
 For each agent this writes:
 
-    ClippyAssistant/Characters/<Agent>/
+    Clippy/Characters/<Agent>/
         agent.js         animation data, copied as-is
         map.png          sprite sheet, copied as-is
         sounds/<key>.ogg one file per sound
@@ -36,7 +36,7 @@ TARBALL = "https://codeload.github.com/%s/tar.gz/refs/heads/master" % REPO
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-CHARACTERS_DIR = os.path.join(ROOT, "ClippyAssistant", "Characters")
+CHARACTERS_DIR = os.path.join(ROOT, "Clippy", "Characters")
 
 # 'key':'data:audio/ogg;base64,....'
 SOUND_RE = re.compile(r"""['"]([\w-]+)['"]\s*:\s*['"]data:audio/[\w-]+;base64,([A-Za-z0-9+/=]+)['"]""")
@@ -122,7 +122,7 @@ def main(argv):
     except Exception as exc:
         print("Could not download the agents: %s" % exc, file=sys.stderr)
         print("Check your connection, or install agents by hand -- see "
-              "ClippyAssistant/Characters/README.md", file=sys.stderr)
+              "Clippy/Characters/README.md", file=sys.stderr)
         return 1
 
     with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tar:

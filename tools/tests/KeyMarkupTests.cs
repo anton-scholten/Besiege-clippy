@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using ClippyAssistant;
+using Clippy;
 
 /// <summary>
 /// Tests for the key markup in tips: what a "[key:...]" turns into, and where the

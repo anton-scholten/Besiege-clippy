@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// The assistant itself: decides what to say and when, drives the animation

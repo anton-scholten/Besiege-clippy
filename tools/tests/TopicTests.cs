@@ -1,5 +1,5 @@
 using System;
-using ClippyAssistant;
+using Clippy;
 
 /// <summary>
 /// Tests for context-sensitive tip selection: the decaying interest table, how a

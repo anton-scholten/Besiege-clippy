@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>A single thing the assistant can say.</summary>
     public class Tip

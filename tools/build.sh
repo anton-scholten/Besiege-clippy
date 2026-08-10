@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Compiles the mod into ClippyAssistant/ClippyAssistantScripts.dll, using
+# Compiles the mod into Clippy/ClippyScripts.dll, using
 # Besiege's OWN C# compiler rather than an installed toolchain.
 #
 #   ./tools/build.sh            build the mod's assembly
@@ -25,9 +25,9 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC_DIR="$REPO_DIR/ClippyAssistant/ClippyAssistantScripts"
+SRC_DIR="$REPO_DIR/Clippy/ClippyScripts"
 BUILD_DIR="${TMPDIR:-/tmp}/besiege-clippy-build"
-OUT="$REPO_DIR/ClippyAssistant/ClippyAssistantScripts.dll"
+OUT="$REPO_DIR/Clippy/ClippyScripts.dll"
 
 CHECK_ONLY=0
 if [[ "${1:-}" == "--check" ]]; then
@@ -43,7 +43,7 @@ fi
 # The scratch name includes the pid: two builds running at once (say an editor
 # hook and a terminal) would otherwise write the same file and one would fail
 # with an unhelpful I/O error from inside the compiler.
-TMP_OUT="${TMPDIR:-/tmp}/besiege-clippy-build/ClippyAssistantScripts.$$.dll"
+TMP_OUT="${TMPDIR:-/tmp}/besiege-clippy-build/ClippyScripts.$$.dll"
 trap 'rm -f "$TMP_OUT"' EXIT
 
 find_besiege() {

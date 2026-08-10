@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// Answers "which key is that, actually?" for the tips.

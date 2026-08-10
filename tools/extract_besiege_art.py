@@ -28,7 +28,7 @@ the version of the game they are running.
 
 Output, per character:
 
-    ClippyAssistant/Characters/<Name>/
+    Clippy/Characters/<Name>/
         character.txt        the manifest
         <state>.png          one sprite sheet per animation
         preview.png          the still, for the character selector
@@ -58,7 +58,7 @@ except ImportError:
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-CHARACTERS_DIR = os.path.join(ROOT, "ClippyAssistant", "Characters")
+CHARACTERS_DIR = os.path.join(ROOT, "Clippy", "Characters")
 
 # Which texture stands in for which character, and what it sounds like. Both
 # are entity thumbnails from the level editor, which is why they are cut out and

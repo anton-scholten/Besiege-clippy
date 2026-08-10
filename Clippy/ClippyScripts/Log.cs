@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// Prefixed logging. Messages show up in Player.log, and in the in-game console
@@ -8,7 +8,7 @@ namespace ClippyAssistant
     /// </summary>
     public static class Log
     {
-        private const string Prefix = "[ClippyAssistant] ";
+        private const string Prefix = "[Clippy] ";
 
         public static void Info(string message)
         {

@@ -9,7 +9,7 @@
 
 set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC_DIR="$REPO_DIR/ClippyAssistant/ClippyAssistantScripts"
+SRC_DIR="$REPO_DIR/Clippy/ClippyScripts"
 BUILD_DIR="${TMPDIR:-/tmp}/besiege-clippy-build"
 
 find_besiege() {
@@ -48,7 +48,7 @@ done
     "$REPO_DIR/tools/tests/AnimatorTests.cs" "$REPO_DIR/tools/tests/TopicTests.cs" \
     "$REPO_DIR/tools/tests/KeyMarkupTests.cs" "$REPO_DIR/tools/tests/WatchTests.cs" >/dev/null
 
-TARGET_ASM="$BUILD_DIR/tests.exe" "$BUILD_DIR/monohost" "$REPO_DIR/ClippyAssistant/Tips"
+TARGET_ASM="$BUILD_DIR/tests.exe" "$BUILD_DIR/monohost" "$REPO_DIR/Clippy/Tips"
 
 # Every [key:...] in a tip has to name a control the game actually has, or the
 # tip prints the name instead of a key. The game writes its whole scheme to
@@ -56,7 +56,7 @@ TARGET_ASM="$BUILD_DIR/tests.exe" "$BUILD_DIR/monohost" "$REPO_DIR/ClippyAssista
 # are the same ones ControlScheme exposes at runtime.
 CONTROLS="$DATA/Controls.xml"
 if [[ -f "$CONTROLS" ]] && command -v python3 >/dev/null 2>&1; then
-    python3 - "$CONTROLS" "$REPO_DIR/ClippyAssistant/Tips" <<'PY'
+    python3 - "$CONTROLS" "$REPO_DIR/Clippy/Tips" <<'PY'
 import glob, os, re, sys, xml.etree.ElementTree as ET
 
 controls, tips = sys.argv[1], sys.argv[2]

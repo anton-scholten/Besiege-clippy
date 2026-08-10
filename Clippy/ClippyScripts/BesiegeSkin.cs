@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// Makes the assistant look and feel like part of Besiege rather than like a

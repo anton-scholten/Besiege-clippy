@@ -1,7 +1,7 @@
 using System;
 using UnityEngine.SceneManagement;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// Where the player currently is. Drives which tip pool is used.

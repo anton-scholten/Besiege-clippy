@@ -162,8 +162,8 @@ member rather than your code's intent:
 [Security] You are not allowed to use
 System.String System.Reflection.MemberInfo::get_Name()
 (used in ... LevelWatch::PollEntities(...))
-[Security] Not loading .../ClippyAssistantScripts.dll
-Assembly for Clippy Assistant did not validate, not loading it!
+[Security] Not loading .../ClippyScripts.dll
+Assembly for Clippy did not validate, not loading it!
 ```
 
 The culprit was `e.GetType().Name` in a log line. `Type` derives from
@@ -434,11 +434,11 @@ Note that `mcs` stops after an `error 234`, so one of these can mask every other
 error in the assembly.
 
 The reverse case bites too: a type of *ours* whose name Besiege also uses is
-fine everywhere inside `namespace ClippyAssistant`, where the nearer declaration
-wins, and ambiguous from anywhere outside it. `ClippyAssistant.Island` is one —
+fine everywhere inside `namespace Clippy`, where the nearer declaration
+wins, and ambiguous from anywhere outside it. `Clippy.Island` is one —
 Besiege has an `Island` of its own — so the headless tests, which live in the
-global namespace with `using ClippyAssistant;`, have to write
-`ClippyAssistant.Island.Valfross` in full. The give-away is an error that makes
+global namespace with `using Clippy;`, have to write
+`Clippy.Island.Valfross` in full. The give-away is an error that makes
 no sense for a static class of `int` constants:
 
 ```

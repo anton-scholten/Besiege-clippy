@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using ClippyAssistant;
+using Clippy;
 
 public class AnimTest {
     static int fails = 0;

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// Where a key cap should be drawn: an index into the text, and how many

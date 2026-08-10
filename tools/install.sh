@@ -24,7 +24,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MOD_NAME="ClippyAssistant"
+MOD_NAME="Clippy"
 SRC="$REPO_DIR/$MOD_NAME"
 
 find_besiege() {
@@ -129,7 +129,7 @@ case "${1:-}" in
         else
             echo "Nothing installed at $DEST"
         fi
-        find "$MODS/.CompiledAssemblies" -name '*_ClippyAssistantScripts.dll' -delete 2>/dev/null || true
+        find "$MODS/.CompiledAssemblies" -name '*_ClippyScripts.dll' -delete 2>/dev/null || true
         exit 0
         ;;
     --copy)
@@ -153,7 +153,7 @@ esac
 # Left over from when this mod was a ScriptAssembly: Besiege caches those builds
 # and reuses them forever. Nothing reads it now, but leaving a stale copy around
 # is just something to trip over later.
-find "$MODS/.CompiledAssemblies" -name '*_ClippyAssistantScripts.dll' -delete 2>/dev/null || true
+find "$MODS/.CompiledAssemblies" -name '*_ClippyScripts.dll' -delete 2>/dev/null || true
 
 if [[ $FETCH_AGENTS -eq 1 ]]; then
     echo
@@ -180,7 +180,7 @@ fi
 cat <<'EOF'
 
 Done. Next:
-  1. Start Besiege and enable "Clippy Assistant" in the mods menu.
+  1. Start Besiege and enable "Clippy" in the mods menu.
   2. Enter a level. The mod loads then (not at startup), and the assistant appears.
      No restart needed. It stays on screen afterwards, including on the main menu.
   3. In game: Ctrl+J toggles the assistant, Ctrl+L asks for a tip,

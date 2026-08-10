@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// Small helpers for assembling the assistant's uGUI hierarchy in code.
@@ -820,7 +820,7 @@ namespace ClippyAssistant
                 return existing;
             }
 
-            GameObject go = new GameObject("ClippyAssistantEventSystem");
+            GameObject go = new GameObject("ClippyEventSystem");
             go.AddComponent<EventSystem>();
             go.AddComponent<StandaloneInputModule>();
             UnityEngine.Object.DontDestroyOnLoad(go);

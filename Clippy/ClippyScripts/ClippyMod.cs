@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// Mod entry point. The loader calls OnLoad once, on the main thread, when the

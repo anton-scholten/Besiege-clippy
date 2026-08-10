@@ -1,5 +1,5 @@
 using System;
-using ClippyAssistant;
+using Clippy;
 
 /// <summary>
 /// Tests for LevelWatch's scene rule.
@@ -81,38 +81,38 @@ static class WatchTests
     {
         Console.WriteLine("Islands");
 
-        Check(GameContext.IslandFor("1") == ClippyAssistant.Island.Ipsilon, "level 1 is Ipsilon");
-        Check(GameContext.IslandFor("15") == ClippyAssistant.Island.Ipsilon, "and 15 is its last");
-        Check(GameContext.IslandFor("16") == ClippyAssistant.Island.Tolbrynd, "16 starts Tolbrynd");
-        Check(GameContext.IslandFor("34") == ClippyAssistant.Island.Tolbrynd, "and 34 ends it");
-        Check(GameContext.IslandFor("35") == ClippyAssistant.Island.Valfross, "35 starts Valfross");
-        Check(GameContext.IslandFor("44") == ClippyAssistant.Island.Valfross, "and 44 ends it");
-        Check(GameContext.IslandFor("45") == ClippyAssistant.Island.Krolmar, "45 starts Krolmar");
-        Check(GameContext.IslandFor("55") == ClippyAssistant.Island.Krolmar, "and 55 ends it");
-        Check(GameContext.IslandFor("56") == ClippyAssistant.Island.SplinteredSea, "56 is at sea");
-        Check(GameContext.IslandFor("70") == ClippyAssistant.Island.SplinteredSea, "and so is 70");
+        Check(GameContext.IslandFor("1") == Clippy.Island.Ipsilon, "level 1 is Ipsilon");
+        Check(GameContext.IslandFor("15") == Clippy.Island.Ipsilon, "and 15 is its last");
+        Check(GameContext.IslandFor("16") == Clippy.Island.Tolbrynd, "16 starts Tolbrynd");
+        Check(GameContext.IslandFor("34") == Clippy.Island.Tolbrynd, "and 34 ends it");
+        Check(GameContext.IslandFor("35") == Clippy.Island.Valfross, "35 starts Valfross");
+        Check(GameContext.IslandFor("44") == Clippy.Island.Valfross, "and 44 ends it");
+        Check(GameContext.IslandFor("45") == Clippy.Island.Krolmar, "45 starts Krolmar");
+        Check(GameContext.IslandFor("55") == Clippy.Island.Krolmar, "and 55 ends it");
+        Check(GameContext.IslandFor("56") == Clippy.Island.SplinteredSea, "56 is at sea");
+        Check(GameContext.IslandFor("70") == Clippy.Island.SplinteredSea, "and so is 70");
 
-        Check(GameContext.IslandFor("71 TakeOff") == ClippyAssistant.Island.Space,
+        Check(GameContext.IslandFor("71 TakeOff") == Clippy.Island.Space,
               "a space level reads its number past the title");
-        Check(GameContext.IslandFor("82 Castle") == ClippyAssistant.Island.Space, "and the last one");
+        Check(GameContext.IslandFor("82 Castle") == Clippy.Island.Space, "and the last one");
 
-        Check(GameContext.IslandFor("LevelSelect") == ClippyAssistant.Island.Ipsilon,
+        Check(GameContext.IslandFor("LevelSelect") == Clippy.Island.Ipsilon,
               "the first level select is Ipsilon's");
-        Check(GameContext.IslandFor("LevelSelect2") == ClippyAssistant.Island.Tolbrynd, "the second Tolbrynd's");
-        Check(GameContext.IslandFor("LevelSelect3") == ClippyAssistant.Island.Valfross, "the third Valfross's");
-        Check(GameContext.IslandFor("LevelSelect4") == ClippyAssistant.Island.Krolmar, "the fourth Krolmar's");
-        Check(GameContext.IslandFor("LevelSelectWater") == ClippyAssistant.Island.SplinteredSea,
+        Check(GameContext.IslandFor("LevelSelect2") == Clippy.Island.Tolbrynd, "the second Tolbrynd's");
+        Check(GameContext.IslandFor("LevelSelect3") == Clippy.Island.Valfross, "the third Valfross's");
+        Check(GameContext.IslandFor("LevelSelect4") == Clippy.Island.Krolmar, "the fourth Krolmar's");
+        Check(GameContext.IslandFor("LevelSelectWater") == Clippy.Island.SplinteredSea,
               "and the water one the sea's");
-        Check(GameContext.IslandFor("LevelSelectSpace") == ClippyAssistant.Island.Space, "and space space");
+        Check(GameContext.IslandFor("LevelSelectSpace") == Clippy.Island.Space, "and space space");
 
-        Check(GameContext.IslandFor("SANDBOX") == ClippyAssistant.Island.Nowhere, "a sandbox is nowhere");
-        Check(GameContext.IslandFor("TITLE SCREEN") == ClippyAssistant.Island.Nowhere, "nor is the title screen");
-        Check(GameContext.IslandFor("MasterSceneMultiplayer") == ClippyAssistant.Island.Nowhere,
+        Check(GameContext.IslandFor("SANDBOX") == Clippy.Island.Nowhere, "a sandbox is nowhere");
+        Check(GameContext.IslandFor("TITLE SCREEN") == Clippy.Island.Nowhere, "nor is the title screen");
+        Check(GameContext.IslandFor("MasterSceneMultiplayer") == Clippy.Island.Nowhere,
               "nor multiplayer");
-        Check(GameContext.IslandFor("") == ClippyAssistant.Island.Nowhere, "nor no scene at all");
-        Check(GameContext.IslandFor(null) == ClippyAssistant.Island.Nowhere, "nor nothing at all");
+        Check(GameContext.IslandFor("") == Clippy.Island.Nowhere, "nor no scene at all");
+        Check(GameContext.IslandFor(null) == Clippy.Island.Nowhere, "nor nothing at all");
 
-        Check(GameContext.PoolForIsland(ClippyAssistant.Island.Nowhere) == null,
+        Check(GameContext.PoolForIsland(Clippy.Island.Nowhere) == null,
               "nowhere has no pool to ask for");
 
         IslandPools();
@@ -130,7 +130,7 @@ static class WatchTests
         library.ParseFile("islands.txt",
             System.IO.File.ReadAllText(System.IO.Path.Combine(TipsDir, "islands.txt")));
 
-        for (int island = ClippyAssistant.Island.Ipsilon; island <= ClippyAssistant.Island.Space; island++)
+        for (int island = Clippy.Island.Ipsilon; island <= Clippy.Island.Space; island++)
         {
             string pool = GameContext.PoolForIsland(island);
             Check(pool != null && library.HasPool(pool),

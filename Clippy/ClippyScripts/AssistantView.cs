@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// Everything visual: the character sprite, the speech bubble and the options

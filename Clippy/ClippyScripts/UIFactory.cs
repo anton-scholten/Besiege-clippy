@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// Thin wrapper over UI Factory 3 (https://gitlab.com/dagriefaa/ui-factory-3).

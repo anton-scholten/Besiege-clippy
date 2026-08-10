@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// A small recursive-descent JSON reader, used to parse clippy.js agent files.

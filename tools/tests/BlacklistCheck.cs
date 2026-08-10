@@ -11,7 +11,7 @@ using System.Reflection;
 ///
 ///     [Security] You are not allowed to use
 ///     System.String System.Reflection.MemberInfo::get_Name()
-///     [Security] Not loading .../ClippyAssistantScripts.dll
+///     [Security] Not loading .../ClippyScripts.dll
 ///
 /// which is easy to trip by accident -- `e.GetType().Name` is enough, because
 /// Type.Name is declared on System.Reflection.MemberInfo. Compiling cleanly says

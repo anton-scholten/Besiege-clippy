@@ -13,11 +13,11 @@ icons:
 
     python3 tools/generate_character_art.py
 
-Output goes to ClippyAssistant/Characters/Clippo/ and ClippyAssistant/Resources/.
+Output goes to Clippy/Characters/Clippo/ and Clippy/Resources/.
 
 To build a different character pack, either copy this script and change the
 drawing routines, or ignore it entirely and hand-draw sprite sheets that match
-the layout described in ClippyAssistant/Characters/README.md.
+the layout described in Clippy/Characters/README.md.
 """
 
 import math
@@ -31,8 +31,8 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-PACK_DIR = os.path.join(ROOT, "ClippyAssistant", "Characters", "Clippo")
-RES_DIR = os.path.join(ROOT, "ClippyAssistant", "Resources")
+PACK_DIR = os.path.join(ROOT, "Clippy", "Characters", "Clippo")
+RES_DIR = os.path.join(ROOT, "Clippy", "Resources")
 
 CELL = 128          # final pixel size of one animation frame
 SS = 4              # supersampling factor used while drawing

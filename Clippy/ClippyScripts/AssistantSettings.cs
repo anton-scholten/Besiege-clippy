@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// User settings, persisted as plain text in the mod's data directory
-    /// (Besiege_Data/Mods/Data/ClippyAssistant/settings.txt).
+    /// (Besiege_Data/Mods/Data/Clippy/settings.txt).
     ///
     /// This uses ModIO with data:true rather than the mod folder itself, because a
     /// Workshop-installed mod folder is not somewhere we should be writing to.
@@ -223,7 +223,7 @@ namespace ClippyAssistant
             try
             {
                 StringBuilder sb = new StringBuilder();
-                sb.AppendLine("# ClippyAssistant answers that are not any one assistant's.");
+                sb.AppendLine("# Clippy answers that are not any one assistant's.");
                 sb.AppendLine();
                 sb.AppendLine("# Whether you have told the \"+\" to stop asking about going");
                 sb.AppendLine("# past " + Assistants.Comfortable + " assistants. It asks again by " +
@@ -389,7 +389,7 @@ namespace ClippyAssistant
             try
             {
                 StringBuilder sb = new StringBuilder();
-                sb.AppendLine("# ClippyAssistant settings. Edited in-game via the assistant's");
+                sb.AppendLine("# Clippy settings. Edited in-game via the assistant's");
                 sb.AppendLine("# options panel (right-click the character), but safe to edit by hand.");
                 sb.AppendLine();
                 sb.AppendLine("enabled = " + Bool(Enabled));

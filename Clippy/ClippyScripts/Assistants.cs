@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>
     /// The assistants on screen. There is always at least one -- the original, id 0
@@ -330,7 +330,7 @@ namespace ClippyAssistant
 
         private static Assistant Spawn(AssistantSettings settings)
         {
-            GameObject host = new GameObject("ClippyAssistant" +
+            GameObject host = new GameObject("Clippy" +
                                              (settings.Id == 0 ? "" : "-" + settings.Id));
             Object.DontDestroyOnLoad(host);
             Assistant assistant = Assistant.CreateOn(host, settings);

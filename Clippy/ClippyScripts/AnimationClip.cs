@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace ClippyAssistant
+namespace Clippy
 {
     /// <summary>One frame: what to draw on each overlay layer, and for how long.</summary>
     public class AnimationFrame

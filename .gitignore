@@ -6,18 +6,18 @@ __pycache__/
 /[0-9]*.jpeg
 /[0-9]*.png
 
-# Built by tools/build.sh from ClippyAssistantScripts/*.cs, which are the source
+# Built by tools/build.sh from ClippyScripts/*.cs, which are the source
 # of record. tools/install.sh builds it as part of installing.
-ClippyAssistant/ClippyAssistantScripts.dll
+Clippy/ClippyScripts.dll
 
 # Downloaded clippy.js agents (Microsoft Office Assistant artwork and sounds).
 # Fetched locally by tools/fetch_agents.py; not redistributed with this mod.
-ClippyAssistant/Characters/*/agent.js
-ClippyAssistant/Characters/*/map.png
-ClippyAssistant/Characters/*/sounds/
+Clippy/Characters/*/agent.js
+Clippy/Characters/*/map.png
+Clippy/Characters/*/sounds/
 
 # Character packs built from Besiege's own art (Spiderling's, not ours).
 # Built locally by tools/extract_besiege_art.py from the copy of the game the
 # player already owns; not redistributed with this mod.
-ClippyAssistant/Characters/Sheep/
-ClippyAssistant/Characters/Peasant/
+Clippy/Characters/Sheep/
+Clippy/Characters/Peasant/
