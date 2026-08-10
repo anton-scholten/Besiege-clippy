@@ -6,13 +6,8 @@
 	<Version>1.0.0</Version>
 
 	<Description>
-An ever-present office assistant that offers Besiege tips on the main menu, in the
-builder and during simulation. Character art is swappable.
-
-REQUIRES the UI Factory mod (Workshop item 2913469777), which supplies Besiege's
-own interface widgets. The mod loader has no way to declare that dependency, so
-without UI Factory installed and enabled this mod's code will not compile and the
-assistant simply will not appear -- the game itself is unaffected.
+It looks like you want to activate this mod. Would you like help?
+(Requires UI Factory mod for the interface.)
 	</Description>
 
 	<Icon name="clippy-icon" />
