@@ -337,8 +337,28 @@ python3 tools/generate_character_art.py     # needs Pillow
 
 That script draws the paperclip as a deformable wire path and renders every frame
 by posing it, which makes changing the character's design far easier than
-redrawing 160 frames by hand. It also emits the bubble skin, the mod icons and the
-`character.txt`.
+redrawing 160 frames by hand. It also emits the bubble skin, the pack preview and
+the `character.txt`.
+
+The mod's own logo is a different job, and `tools/make_logo.py` does it:
+
+```sh
+python3 tools/fetch_agents.py Clippy       # once: downloads the sprite sheet
+python3 tools/make_logo.py                 # icon.png, thumb.png, workshop.gif
+```
+
+It cuts Clippy's **Get Attention** animation out of the sheet and writes the
+256px mods-menu icon, the 512px Workshop thumbnail, and `workshop.gif` — all 24
+frames at their authored durations, transparent background, looping forever, and
+under Steam's 1 MB preview limit.
+
+The GIF cannot go in `Mod.xml`. `<WorkshopThumbnail>` resolves to a `<Texture>`
+resource, and Unity decodes PNG and JPG only, so a GIF loads as nothing. Steam
+itself accepts an animated preview, so upload the GIF on the Workshop page and
+leave `thumb.png` as the manifest's still.
+
+`--agent` and `--animation` take any fetched agent, and `--list` prints what one
+has.
 
 It sizes itself, too. The mapping from the drawing's own coordinates to pixels
 used to be three constants picked by eye, and they were wrong: 128 of the 160
@@ -361,7 +381,7 @@ Clippy/                  the folder Besiege loads
   Characters/Clippo/              the bundled character pack (art + character.txt)
   Characters/Sheep|Peasant/       built from your own Besiege install, not shipped
   Tips/*.txt                      tip content
-  Resources/                      mod list icon and workshop thumbnail
+  Resources/                      mod icons and the animated Workshop preview
 tools/build.sh                    compiles the mod with Besiege's own compiler
 tools/                            art generator, asset extractor, agent fetcher, installer
 docs/MODDING-NOTES.md             notes on the Besiege modding API used here

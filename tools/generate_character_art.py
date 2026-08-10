@@ -642,13 +642,16 @@ def write_bubble_icons():
 
 
 def write_icons():
-    """Mod list icon / workshop thumbnail / pack preview."""
+    """Clippo's pack preview.
+
+    The mod's own icon.png and thumb.png used to be written here too. They are
+    Clippy's now, built by tools/make_logo.py from his GetAttention animation, so
+    this writes only the preview that belongs to the Clippo pack itself.
+    """
     hero = render_frame(Pose(bob=0.03, lean=-3, bend=4, brow_lift=0.2, eye_x=0.2))
     hero = hero.resize((236, 236), Image.LANCZOS)
 
     for path, size, bg in (
-        (os.path.join(RES_DIR, "icon.png"), 256, (246, 238, 205, 255)),
-        (os.path.join(RES_DIR, "thumb.png"), 512, (246, 238, 205, 255)),
         (os.path.join(PACK_DIR, "preview.png"), 256, (250, 250, 244, 255)),
     ):
         img = Image.new("RGBA", (size, size), bg)

@@ -59,7 +59,12 @@ assistant simply will not appear -- the game itself is unaffected.
 	<!-- Only the mod-list icon and workshop thumbnail go through the mod loader's
 	     resource system. Character art is deliberately NOT declared here: it is read
 	     at runtime from Characters/<name>/ via ModIO, which is what makes a pack
-	     installable by dropping in a folder rather than by editing this file. -->
+	     installable by dropping in a folder rather than by editing this file.
+
+	     Both are stills of Clippy's Get Attention animation, built by
+	     tools/make_logo.py. They cannot be the animated Resources/workshop.gif that
+	     script also writes: a Texture is decoded by Unity, which reads PNG and JPG
+	     only. The GIF is uploaded to the Steam Workshop page by hand. -->
 	<Resources>
 		<Texture name="clippy-icon" path="icon.png" />
 		<Texture name="clippy-thumb" path="thumb.png" />
