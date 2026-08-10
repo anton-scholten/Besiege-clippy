@@ -59,7 +59,8 @@ It looks like you want to activate this mod. Would you like help?
 	     Both are stills of Clippy's Get Attention animation, built by
 	     tools/make_logo.py. They cannot be the animated Resources/workshop.gif that
 	     script also writes: a Texture is decoded by Unity, which reads PNG and JPG
-	     only. The GIF is uploaded to the Steam Workshop page by hand. -->
+	     only. The GIF goes on the Workshop page separately, by
+	     tools/set_workshop_preview.py, after every upload. -->
 	<Resources>
 		<Texture name="clippy-icon" path="icon.png" />
 		<Texture name="clippy-thumb" path="thumb.png" />

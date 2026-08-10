@@ -349,8 +349,15 @@ python3 tools/make_logo.py                 # icon.png, thumb.png, workshop.gif
 
 It cuts Clippy's **Get Attention** animation out of the sheet and writes the
 256px mods-menu icon, the 512px Workshop thumbnail, and `workshop.gif` — all 24
-frames at their authored durations, transparent background, looping forever, and
-under Steam's 1 MB preview limit.
+frames at their authored durations, standing on `Background_for_gif.jpg`, looping forever,
+and under Steam's 1 MB preview limit.
+
+The GIF is 256×256 because that is what fits: 24 opaque frames of sky quantise to
+about 500 KB, and Steam stops at 1 MB. The background is scaled down to suit,
+which costs nothing — the Workshop never shows a preview larger than this. Clippy
+himself is drawn at his own size whatever the canvas is; the canvas only decides
+how much sky surrounds him. `--background none` gives the old transparent GIF,
+`--background other.png` swaps the picture, `--size` changes the square.
 
 The GIF cannot go in `Mod.xml`. `<WorkshopThumbnail>` resolves to a `<Texture>`
 resource, and Unity decodes PNG and JPG only, so a GIF loads as nothing. Steam
