@@ -14,16 +14,13 @@ namespace ClippyAssistant
     ///
     /// The data file may be raw JSON or the JavaScript form clippy.js ships,
     /// <c>clippy.ready('Name', { ... });</c> -- the wrapper is stripped either way.
+    /// Sounds live alongside as sounds/&lt;key&gt;.ogg and are loaded by
+    /// <see cref="CharacterPack"/>, which does it for every format.
     ///
-    /// Sounds live alongside as sounds/&lt;key&gt;.ogg, decoded from the base64 data
-    /// URIs in clippy.js's sounds-ogg.js by tools/fetch_agents.py, and are loaded
-    /// by <see cref="CharacterPack"/> for every format rather than here.
-    ///
-    /// No agent assets are bundled with this mod; tools/fetch_agents.py downloads
-    /// them from the public clippy.js repository onto the player's own machine. The
-    /// Office Assistant artwork and sounds are Microsoft's -- only the clippy.js
-    /// library code is MIT licensed -- so they are kept out of version control and
-    /// should not be redistributed with a published build of this mod.
+    /// No agent assets are bundled with this mod. The Office Assistant artwork and
+    /// sounds are Microsoft's -- only clippy.js's own code is MIT -- so
+    /// tools/fetch_agents.py fetches them onto the player's machine, they stay out
+    /// of version control, and they must not be redistributed with a build.
     ///
     /// Schema consumed (the rest is ignored):
     ///     overlayCount : int          number of stacked image layers

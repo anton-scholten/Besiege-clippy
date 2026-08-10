@@ -11,13 +11,10 @@ namespace ClippyAssistant
     /// window. Owns no behaviour of its own -- the controller tells it what to show
     /// and subscribes to the callbacks below.
     ///
-    /// The chrome is built out of UI Factory 3's prefabs, which are Besiege's own UI
-    /// exported from Unity: the window frame, the top bar with its drag handle and
-    /// close button, the buttons, the toggles, the mapper-style selector and the
-    /// slider. They arrive already carrying the game's font, colours, blur and
+    /// The chrome is UI Factory 3's prefabs -- Besiege's own UI exported from
+    /// Unity -- which arrive carrying the game's font, colours, blur and
     /// hover/press animations, so nothing here sets a colour or picks a sprite.
-    /// Only the character itself is drawn by this mod, because only the character
-    /// belongs to it.
+    /// Only the character and the speech bubble are drawn by this mod.
     /// </summary>
     public class AssistantView
     {
@@ -425,17 +422,15 @@ namespace ClippyAssistant
         /// <summary>
         /// Reports anything of ours that would paint as an unintended white quad.
         ///
-        /// A uGUI Image with no sprite, or a RawImage with no texture, does not
-        /// draw nothing -- it draws a solid rectangle the size of its
-        /// RectTransform. That is a bug when nobody chose it and a feature when
-        /// somebody did: UIFactory's own Panel is a spriteless Image tinted
-        /// Besiege's translucent dark, which is exactly how the speech bubble and
-        /// the options window get their backgrounds.
+        /// An Image with no sprite draws a solid rectangle, not nothing -- a bug
+        /// when nobody chose it and a feature when somebody did, since UIFactory's
+        /// Panel is a spriteless Image tinted Besiege's translucent dark, which is
+        /// how the bubble and the window get their backgrounds.
         ///
-        /// So the test is not "has no sprite" -- that hid the bubble background the
-        /// first time round -- but "has no sprite AND is still the default opaque
-        /// white", which is the signature of a graphic nobody configured. Anything
-        /// merely suspicious is logged and left alone.
+        /// So the test is "no sprite AND still default opaque white", the signature
+        /// of a graphic nobody configured. Testing only for the missing sprite hid
+        /// the bubble background the first time round. Findings are logged, not
+        /// acted on.
         /// </summary>
         private void AuditGraphics(string stage)
         {
@@ -716,18 +711,14 @@ namespace ClippyAssistant
         /// The assistant's number, over its head, shown only while its own options
         /// window is open.
         ///
-        /// With several assistants out and their windows looking alike, the window
-        /// says which one it belongs to (its title is numbered) but the assistant
-        /// does not -- so opening a window points at the character it will change.
-        /// The original has no number and so gets no badge: it is the one that is
-        /// left when the numbered ones have identified themselves.
+        /// Several assistants have several look-alike windows, each titled with its
+        /// number; this points the other way, at the character that window changes.
+        /// The original gets none: it is the one left over once the numbered ones
+        /// have identified themselves.
         ///
-        /// Dead centre of the character rather than off in a corner: a badge over
-        /// the middle of a character reads as belonging to that character even in
-        /// a crowd, where one hung off a corner is as close to its neighbour as to
-        /// its owner. It covers part of the artwork, which is the point -- it is
-        /// only up while that character's window is open, and it is answering
-        /// "which one is this window about".
+        /// Dead centre rather than in a corner, where in a crowd it would sit as
+        /// close to the neighbour as to its owner. Covering the artwork is the
+        /// point, and it is only up while the window is.
         /// </summary>
         private void BuildNumberBadge()
         {
@@ -778,19 +769,14 @@ namespace ClippyAssistant
         /// <summary>
         /// Paints the badge a much darker version of the options window's colour.
         ///
-        /// The shade is read off the window rather than named as a constant: the
-        /// window is a UIFactory prefab, its colour is whatever that prefab was
-        /// authored with, and a number copied out of the palette by hand would be a
-        /// guess that stops matching the day the prefab changes. The badge is only
-        /// ever on screen while the window is, so there is always something to read
-        /// it from.
+        /// Read off the window rather than named as a constant, since the window is
+        /// a UIFactory prefab and a colour copied out by hand stops matching the
+        /// day that prefab changes. There is always a window to read: the badge is
+        /// only on screen while one is open.
         ///
-        /// Darkened rather than copied, and made near-opaque, because of where the
-        /// badge sits: over the middle of the character, against artwork that could
-        /// be any colour at all. The window's own shade is chosen to sit on a game
-        /// scene and is far too light for that -- a green number on it, over a pale
-        /// character showing through, is the one combination here that stops being
-        /// readable.
+        /// Darkened and made near-opaque because of where it sits -- over the
+        /// middle of the character, against artwork of any colour. The window's own
+        /// shade is meant for a game scene behind it and is far too light here.
         /// </summary>
         private void MatchWindowTint()
         {
@@ -926,19 +912,6 @@ namespace ClippyAssistant
             if (!visible)
             {
                 SetPanelVisible(false);
-            }
-        }
-
-        public void SetAlpha(float alpha)
-        {
-            for (int i = 0; i < _overlays.Length; i++)
-            {
-                if (_overlays[i] != null)
-                {
-                    Color c = _overlays[i].color;
-                    c.a = Mathf.Clamp01(alpha);
-                    _overlays[i].color = c;
-                }
             }
         }
 
@@ -1767,17 +1740,14 @@ namespace ClippyAssistant
         /// <summary>
         /// Sizes the window to its rows, growing downwards.
         ///
-        /// The window is pivoted in its middle -- it is dragged by that, and dropped
-        /// wherever the player lets go -- so a change of height would move both edges
-        /// half of it. That is wrong here: the frame picker appears and disappears as
-        /// an animation is pinned and unpinned, and a window whose title bar jumps
-        /// upwards while you are working near the top of it is a window that moves
-        /// out from under the pointer. The top edge is the one thing the player is
-        /// holding still in their head, so the bottom does the moving.
+        /// The window is pivoted in its middle, because that is what it is dragged
+        /// by, so a change of height would move both edges by half of it. Rows come
+        /// and go as an animation is pinned, and a title bar that jumps up while
+        /// you are working near it moves out from under the pointer. So the top
+        /// edge holds still and the bottom does the moving.
         ///
-        /// The first pass is exempt: there is nothing on screen to keep still yet,
-        /// and honouring the prefab's own height would drop the window somewhere
-        /// other than where it was told to open.
+        /// The first pass is exempt: nothing is on screen to keep still yet, and
+        /// honouring the prefab's height would move the window off where it opened.
         /// </summary>
         private void SizeWindow(float height)
         {
@@ -2194,17 +2164,14 @@ namespace ClippyAssistant
         /// The two warnings the "+" hangs over itself: the question asked once there
         /// are plenty of assistants, and the refusal at the ceiling.
         ///
-        /// Tooltips rather than something the assistant says, and above the button
-        /// rather than below it, because they answer a click on that button and have
-        /// to be read as belonging to it -- the row's other tooltips hang below, so
-        /// these going the other way is what marks them as answers rather than
-        /// labels. Red for the same reason the second bin is red, and read off the
-        /// same X.
+        /// Tooltips, but hung above the button where the row's other tooltips hang
+        /// below: going the other way is what marks them as answers to a click
+        /// rather than labels. Red like the second bin, read off the same X.
         ///
-        /// Neither is driven by <see cref="Besiege.UI.Bridge.Tooltip"/>: that handler
-        /// opens on hover, and these have to open on a click and on nothing else.
-        /// Only the triangle needs the handler's arithmetic, which is two lines --
-        /// Dir.Up anchors it to the panel's bottom edge and turns it 180 degrees.
+        /// Not driven by <see cref="Besiege.UI.Bridge.Tooltip"/>, which opens on
+        /// hover where these must open on a click and nothing else. Only the
+        /// triangle wants the handler's arithmetic, and that is two lines: Dir.Up
+        /// anchors it to the panel's bottom edge and turns it 180 degrees.
         /// </summary>
         private void BuildAddWarning(Transform parent)
         {
@@ -2257,21 +2224,15 @@ namespace ClippyAssistant
         /// <summary>
         /// Puts a tick in the space the panel was built with at its right-hand end.
         ///
-        /// Placed inside the panel's "Background", not inside the panel itself. The
-        /// two are not the same box: the prefab's root is a bare holder, and the
-        /// bubble you see is a child of it stretched to (0,0)-(1,1) with a size
-        /// delta of 40 by 18 -- so it reaches twenty pixels past the root on each
-        /// side, and nine above and below. Anchor to the root and the tick lands
-        /// thirty-six pixels short of the bubble's right edge, in a box nine pixels
-        /// shorter than the one it looks like it is in. Anchor to the bubble and
-        /// "against the right edge, halfway up" means what it says.
+        /// Parented to the panel's "Background", not the panel: the prefab's root
+        /// is a bare holder, and the bubble you see is a child stretched to it with
+        /// a size delta of 40 by 18, so it reaches 20px past the root each side and
+        /// 9px above and below. Anchored to the root, "against the right edge,
+        /// halfway up" would miss the bubble's edge by 36px and centre on the wrong
+        /// box. Geometry read from UI Factory's bundle; see docs/MODDING-NOTES.md.
         ///
-        /// Found by name, the way the triangle already is. The numbers above were
-        /// read out of UI Factory's own bundle; see docs/MODDING-NOTES.md.
-        ///
-        /// White, where the words are red: the red is the warning, and the tick is
-        /// the way past it. A red tick would read as the dangerous option when it is
-        /// the only option the panel offers.
+        /// White where the words are red: the red is the warning, the tick is the
+        /// way past it, and a red tick would read as the dangerous option.
         /// </summary>
         private void AddPopupTick(RectTransform panel, Action onClick)
         {
@@ -2417,17 +2378,15 @@ namespace ClippyAssistant
         /// Puts a tooltip panel under the control it explains, by measuring where the
         /// panel actually draws rather than by working it out from its rect.
         ///
-        /// Working it out is what failed twice. A prefab's outermost rect is not
-        /// necessarily the box you see -- the panel may be a child, offset inside it
-        /// -- and the triangle hangs outside the panel besides, so an offset derived
-        /// from anchors and pivots lands wherever the prefab's own layout happens to
-        /// put it. Bounds are the honest measurement: they cover the panel, its
-        /// triangle and any offsets between them, whatever the prefab does inside.
+        /// Working it out is what failed twice. The outermost rect is not the box
+        /// you see -- the panel may be an offset child, and the triangle hangs
+        /// outside it -- so an offset derived from anchors and pivots lands wherever
+        /// the prefab's layout happens to put it. Bounds cover the panel, its
+        /// triangle and everything between, whatever the prefab does inside.
         /// </summary>
         /// <param name="above">
-        /// Which side of the control the panel sits on. The measurement is the same
-        /// either way -- it is the edge of the panel's own bounds that changes, top
-        /// for one and bottom for the other.
+        /// Which side of the control the panel sits on. Same measurement either
+        /// way; only which edge of the bounds is used changes.
         /// </param>
         private static void PlaceTooltip(RectTransform panel, RectTransform target, bool above)
         {
@@ -3235,18 +3194,15 @@ namespace ClippyAssistant
         /// <summary>
         /// Makes a list row grow to the right when it is picked out, not sideways.
         ///
-        /// Besiege swells a control slightly under the pointer -- that is
-        /// ScaleAnimation, and it is part of how the game's UI feels. A rect scales
-        /// about its pivot, and these are pivoted in the middle, so a row grows both
-        /// ways at once and its left-aligned text slides out past the inset and off
-        /// the edge of the list. Stretching the labels to the full width of a row
-        /// made that worse, not better: the wider the rect, the further the same
-        /// scale carries its left edge.
+        /// ScaleAnimation swells a control under the pointer, and a rect scales
+        /// about its pivot -- so a centre-pivoted row grows both ways and its
+        /// left-aligned text slides off the edge of the list. Widening the labels
+        /// makes it worse: the wider the rect, the further the same scale carries
+        /// its left edge.
         ///
-        /// Pivoting on the left edge keeps the animation and takes the sideways
-        /// travel out of it -- the text stays where it is and simply gets bigger.
-        /// The offsets are put back afterwards because moving a pivot moves the rect
-        /// with it.
+        /// Pivoting left keeps the animation and drops the sideways travel; the
+        /// text just gets bigger. Offsets are restored afterwards, because moving a
+        /// pivot moves the rect with it.
         /// </summary>
         private static void GrowListRowsRightwards(UnityEngine.UI.Dropdown dropdown)
         {
@@ -3287,18 +3243,13 @@ namespace ClippyAssistant
         /// <summary>
         /// Gives the popup list something solid to sit on.
         ///
-        /// Besiege's panels are deliberately translucent -- they are meant to have
-        /// the 3D world behind them. A dropdown opening over the options panel puts
-        /// one translucent panel on another, and what shows through is not scenery
-        /// but the rows underneath: the toggles read straight through the list and
-        /// nothing is legible.
+        /// Besiege's panels are translucent because they are meant to have scenery
+        /// behind them. A dropdown over the options panel has the rows underneath
+        /// instead, and the toggles read straight through the list.
         ///
-        /// C_BG_TOOLTIP is the game's own answer to this. It is the only opaque
-        /// colour in the palette, and it is opaque for exactly this reason -- it
-        /// backs tooltips, which float over whatever happens to be behind them.
-        ///
-        /// The template is what every popup is cloned from, so this is set once and
-        /// applies to the list itself.
+        /// C_BG_TOOLTIP is the game's own answer: the one opaque colour in the
+        /// palette, opaque for this exact reason, since it backs tooltips. Set on
+        /// the template, which is what every popup is cloned from.
         /// </summary>
         private static void MakeListOpaque(UnityEngine.UI.Dropdown dropdown)
         {

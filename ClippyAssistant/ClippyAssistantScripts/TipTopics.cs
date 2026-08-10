@@ -7,16 +7,14 @@ namespace ClippyAssistant
     /// <summary>
     /// What the assistant is currently interested in talking about.
     ///
-    /// Things that happen in game raise a topic's weight; weight decays with time,
-    /// so interest fades rather than sticking forever. Tip selection uses this to
-    /// bias -- not force -- what gets said next, which is the difference between an
-    /// assistant that seems to be paying attention and one that lectures.
+    /// Things that happen raise a topic's weight, and weight decays, so interest
+    /// fades. Tip selection uses it to bias rather than force what gets said next
+    /// -- the difference between paying attention and lecturing.
     ///
-    /// Topic names are free-form strings. Two conventions:
-    ///  - "block:&lt;name&gt;" for a specific block, e.g. "block:Flamethrower".
-    ///    These match a tip either by an explicit tag or by the tip's text simply
-    ///    mentioning the block, which is why the shipped tips needed no retagging.
-    ///  - plain words for situations: "fire", "destruction", "npc", "damage".
+    /// Names are free-form, by two conventions: "block:&lt;name&gt;" for a block,
+    /// which matches a tip by an explicit tag or by the text simply naming it (so
+    /// the shipped tips needed no retagging), and plain words for situations --
+    /// "fire", "destruction", "npc", "damage".
     /// </summary>
     public class TipTopics
     {

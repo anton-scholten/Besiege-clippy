@@ -7,23 +7,16 @@ namespace ClippyAssistant
     /// <summary>
     /// Watches what is happening in the level and turns it into topics.
     ///
-    /// The mod loader raises events for building actions -- blocks placed, machines
-    /// loaded, the simulation starting -- but nothing for what happens *during* a
-    /// run. There is no "your machine caught fire" or "that villager died" event.
-    /// Those states are readable though: Modding.Blocks.Block exposes IsBurning and
-    /// Health, and Modding.Levels.Entity exposes IsBurning and IsDestroyed. So the
-    /// interesting ones are polled.
+    /// The mod loader raises events for building actions, but nothing for what
+    /// happens *during* a run, and nothing for what the player does to the level
+    /// -- no "your machine caught fire", no "a god tool went on". All of it is
+    /// readable state instead (Block.IsBurning and Health, Entity.IsBurning and
+    /// IsDestroyed, the god tool flags, the time slider), so it is polled.
     ///
-    /// Polling is deliberately cheap and defensive. It runs a few times a second
-    /// rather than every frame, everything is wrapped, and the parts that read the
-    /// running machine only run while simulating: these APIs reach into objects that
-    /// exist only inside a level, and a campaign level does not necessarily expose
-    /// its entities at all.
-    ///
-    /// The same applies to what the player does *to* the level rather than in it --
-    /// switching a god tool on, pulling the time slider down, sitting on one level
-    /// for half an hour. None of those raise an event either, and all three are
-    /// plain static state the game keeps.
+    /// Polling is cheap and defensive: a few times a second rather than every
+    /// frame, everything wrapped, and the parts that read the running machine only
+    /// while simulating -- those APIs reach into objects that exist only inside a
+    /// level, and a campaign level need not expose its entities at all.
     /// </summary>
     public class LevelWatch
     {

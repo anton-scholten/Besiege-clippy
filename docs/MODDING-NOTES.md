@@ -602,6 +602,11 @@ click. All of that can be taken from the running game instead of reproduced.
 | Click sound | `SoundOnClickUI` (game class), clip re-hosted on our own AudioSource |
 | Capitalised labels | Besiege writes UI text in capitals, e.g. `"BLOCKS"` |
 
+This mod now takes only the font and the capitals rule: once its UI moved onto UI
+Factory's prefabs, those brought Besiege's hover, press and click sound with them,
+and the code below came out. It is kept here because it is still the answer for
+any control you build yourself.
+
 `ScaleOnMouseOverUI` has `objToScale`, `sizeScaler` and `mousePressedScale`, plus
 `MouseOver()`/`MouseExit()`/`MouseDown()`/`MouseUp()` which the game drives from
 EventTrigger entries. A mod can copy an instance off a real game button with the

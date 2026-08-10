@@ -125,12 +125,9 @@ namespace ClippyAssistant
             }
             _tips = TipLibrary.Load();
 
-            // Pick up Besiege's font, button animation and click sound before any
-            // UI is built, so the assistant matches the game's own menus.
-            BesiegeSkin.Resolve(gameObject);
+            // Besiege's font, before any UI is built with it.
+            BesiegeSkin.Resolve();
 
-            // Separate from the UI click source so character voice and button
-            // clicks can be mixed independently.
             _voice = gameObject.AddComponent<AudioSource>();
             _voice.playOnAwake = false;
             _voice.loop = false;

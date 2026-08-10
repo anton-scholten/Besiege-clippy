@@ -8,17 +8,10 @@ namespace ClippyAssistant
     /// Makes the assistant look and feel like part of Besiege rather than like a
     /// mod bolted on top.
     ///
-    /// Everything here is taken from the running game rather than guessed at or
-    /// bundled: the UI font is Besiege's own font asset, and the hover/press
-    /// animation and click sound are Besiege's own components
-    /// (<c>ScaleOnMouseOverUI</c>, <c>SoundOnClickUI</c>), copied off real game
-    /// buttons with the documented <c>ModUtility.CopyComponent</c> API so they
-    /// carry the game's exact tuning values.
-    ///
-    /// Note the trade-off: those two are internal game classes, not part of the
-    /// stable Modding namespace, so a Besiege update could rename or remove them.
-    /// Every use is guarded and falls back to a built-in approximation, so the
-    /// worst case is that the assistant looks slightly less native.
+    /// The font is taken from the running game rather than guessed at or bundled,
+    /// and the capitals rule is Besiege's own. The hover feel and click sound used
+    /// to be copied off the game's buttons here too; UI Factory's prefabs bring
+    /// their own, so that went when the UI moved onto them.
     /// </summary>
     public static class BesiegeSkin
     {
@@ -33,18 +26,10 @@ namespace ClippyAssistant
             "Berlin Sans"
         };
 
-        // Fallbacks used when the game's components cannot be found. Values chosen
-        // to sit close to Besiege's own button feel.
-        private const float FallbackHoverScale = 1.08f;
-        private const float FallbackPressScale = 0.95f;
-
         private static bool _resolved;
         private static Font _font;
         private static bool _fontUsable;
         private static bool _fontHasLowercase;
-        private static ScaleOnMouseOverUI _scalePrototype;
-        private static SoundOnClickUI _soundPrototype;
-        private static AudioSource _audio;
 
         /// <summary>
         /// Besiege's UI font, for captions. Captions are always upper-cased, so this
@@ -64,7 +49,7 @@ namespace ClippyAssistant
                 }
                 if (!_resolved)
                 {
-                    Resolve(null);
+                    Resolve();
                 }
                 return _fontUsable ? _font : UIBuilder.FallbackFont;
             }
@@ -89,28 +74,24 @@ namespace ClippyAssistant
                 }
                 if (!_resolved)
                 {
-                    Resolve(null);
+                    Resolve();
                 }
                 return (_fontUsable && _fontHasLowercase) ? _font : UIBuilder.FallbackFont;
             }
         }
 
         /// <summary>
-        /// Finds the game's font and UI behaviour prototypes. Safe to call more
-        /// than once; only the first successful pass does any work.
+        /// Finds the game's font. Safe to call more than once; only the first pass
+        /// does any work.
         /// </summary>
-        public static void Resolve(GameObject audioHost)
+        public static void Resolve()
         {
             if (_resolved)
             {
-                EnsureAudio(audioHost);
                 return;
             }
             _resolved = true;
-
             ResolveFont();
-            ResolvePrototypes();
-            EnsureAudio(audioHost);
         }
 
         private static void ResolveFont()
@@ -180,148 +161,6 @@ namespace ClippyAssistant
                          ", usable=" + _fontUsable + ", lowercase=" + _fontHasLowercase + ")" +
                          (_fontHasLowercase ? "" : " - body text will use the fallback font."));
             }
-        }
-
-        private static void ResolvePrototypes()
-        {
-            try
-            {
-                // FindObjectsOfTypeAll rather than FindObjectOfType: menu buttons are
-                // frequently on inactive objects, which the latter skips.
-                ScaleOnMouseOverUI[] scales = Resources.FindObjectsOfTypeAll<ScaleOnMouseOverUI>();
-                for (int i = 0; i < scales.Length; i++)
-                {
-                    if (scales[i] != null && scales[i].sizeScaler > 0f)
-                    {
-                        _scalePrototype = scales[i];
-                        break;
-                    }
-                }
-
-                SoundOnClickUI[] sounds = Resources.FindObjectsOfTypeAll<SoundOnClickUI>();
-                for (int i = 0; i < sounds.Length; i++)
-                {
-                    if (sounds[i] != null && sounds[i].audioSource != null &&
-                        sounds[i].audioSource.clip != null)
-                    {
-                        _soundPrototype = sounds[i];
-                        break;
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                Log.Warn("Could not resolve Besiege's UI behaviours: " + e.Message);
-            }
-
-            Log.Info("Besiege button feel: scale=" + (_scalePrototype != null ? "game" : "fallback") +
-                     ", click sound=" + (_soundPrototype != null ? "game" : "none"));
-        }
-
-        /// <summary>
-        /// Our own AudioSource carrying the game's click clip. Copying the game's
-        /// AudioSource reference directly would leave a dangling pointer as soon as
-        /// the scene it lives in is unloaded.
-        /// </summary>
-        private static void EnsureAudio(GameObject audioHost)
-        {
-            if (_audio != null || audioHost == null || _soundPrototype == null)
-            {
-                return;
-            }
-
-            try
-            {
-                AudioSource source = _soundPrototype.audioSource;
-                _audio = audioHost.AddComponent<AudioSource>();
-                _audio.playOnAwake = false;
-                _audio.loop = false;
-                _audio.clip = source.clip;
-                _audio.volume = source.volume;
-                _audio.pitch = source.pitch;
-                _audio.outputAudioMixerGroup = source.outputAudioMixerGroup;
-                _audio.spatialBlend = 0f;   // UI sound: always 2D
-            }
-            catch (Exception e)
-            {
-                Log.Warn("Could not set up UI audio: " + e.Message);
-                _audio = null;
-            }
-        }
-
-        /// <summary>
-        /// Gives a button Besiege's hover/press scaling and click sound, wired
-        /// through the pointer relay on the same object.
-        /// </summary>
-        public static void ApplyButtonFeel(GameObject button, RectTransform toScale)
-        {
-            if (button == null || toScale == null)
-            {
-                return;
-            }
-
-            ScaleOnMouseOverUI scale = null;
-            try
-            {
-                if (_scalePrototype != null)
-                {
-                    scale = Modding.ModUtility.CopyComponent(_scalePrototype, button);
-                }
-                if (scale == null)
-                {
-                    scale = button.AddComponent<ScaleOnMouseOverUI>();
-                    scale.sizeScaler = FallbackHoverScale;
-                    scale.mousePressedScale = FallbackPressScale;
-                }
-                scale.objToScale = toScale;
-            }
-            catch (Exception e)
-            {
-                Log.Warn("Could not apply Besiege hover animation: " + e.Message);
-                scale = null;
-            }
-
-            SoundOnClickUI sound = null;
-            try
-            {
-                if (_soundPrototype != null && _audio != null)
-                {
-                    sound = Modding.ModUtility.CopyComponent(_soundPrototype, button);
-                    sound.audioSource = _audio;
-                }
-            }
-            catch (Exception e)
-            {
-                Log.Warn("Could not apply Besiege click sound: " + e.Message);
-                sound = null;
-            }
-
-            PointerRelay relay = button.GetComponent<PointerRelay>();
-            if (relay == null)
-            {
-                relay = button.AddComponent<PointerRelay>();
-            }
-
-            ScaleOnMouseOverUI capturedScale = scale;
-            SoundOnClickUI capturedSound = sound;
-
-            relay.PointerEnter = delegate
-            {
-                if (capturedScale != null) { capturedScale.MouseOver(); }
-            };
-            relay.PointerExit = delegate
-            {
-                if (capturedScale != null) { capturedScale.MouseExit(); }
-            };
-            relay.PointerDown = delegate
-            {
-                if (capturedScale != null) { capturedScale.MouseDown(); }
-            };
-            relay.PointerUp = delegate
-            {
-                if (capturedScale != null) { capturedScale.MouseUp(); }
-                if (capturedSound != null) { capturedSound.PlaySound(); }
-            };
         }
 
         /// <summary>

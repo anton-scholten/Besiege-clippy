@@ -79,15 +79,6 @@ namespace ClippyAssistant
             }
         }
 
-        public static List<Assistant> All
-        {
-            get
-            {
-                Compact();
-                return Live;
-            }
-        }
-
         /// <summary>
         /// Brings back every assistant the player had. Called once, at load: the
         /// settings files are the record of who exists.

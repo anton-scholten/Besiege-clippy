@@ -1,5 +1,4 @@
 using System;
-using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace ClippyAssistant
@@ -108,22 +107,17 @@ namespace ClippyAssistant
         /// <summary>
         /// Which island a scene is on.
         ///
-        /// Campaign scenes are named after their level number and nothing else --
-        /// "1" through "70" -- so the island is a matter of which range the number
-        /// falls in. The ranges are the game's own: each island's level select
-        /// scene holds a button per level of that island, named "ZONE 12", and
-        /// reading the four of them out of the game gives 1-15, 16-34, 35-43 and
-        /// 45-53 plus 55. The two gaps and the boundaries between them are filled
-        /// in here, since a level cannot belong to no island and getting a
-        /// boundary level wrong costs one line of weather talk.
+        /// Campaign scenes are named after their level number, so this is a matter
+        /// of ranges. The ranges are the game's own: each island's level select
+        /// holds a button per level named "ZONE 12", and the four of them give
+        /// 1-15, 16-34, 35-43 and 45-53 plus 55. Their two gaps and the boundaries
+        /// between them are filled in here, a level having to belong somewhere.
+        /// Space levels carry a title as well ("71 TakeOff"), hence reading only
+        /// the number in front.
         ///
-        /// Space levels are the exception to the naming: they carry a title as
-        /// well ("71 TakeOff"), so only the number in front is read.
-        ///
-        /// The level selects are islands too, and say so in their own names.
-        /// Anything else -- sandboxes, multiplayer, the title screen, a custom
-        /// level -- is nowhere in particular, which is not a failure: it just
-        /// means the assistant has no local weather to talk about.
+        /// Level selects are islands too. Sandboxes, multiplayer, the title screen
+        /// and custom levels are nowhere in particular, which just means there is
+        /// no local weather to talk about.
         /// </summary>
         public static int IslandFor(string scene)
         {

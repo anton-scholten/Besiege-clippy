@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -38,7 +37,6 @@ namespace ClippyAssistant
         public const string OptionPrefab = "Options";
         /// <summary>A themed UnityEngine.UI.Dropdown: a scrollable list of choices.</summary>
         public const string DropdownPrefab = "Text Dropdown";
-        public const string BlurPrefab = "Blur";
         /// <summary>
         /// The tooltip panel on its own -- label, background and pointing triangle,
         /// with no behaviour attached. "Vis Only" is UIFactory's name for it: the
@@ -259,26 +257,19 @@ namespace ClippyAssistant
         /// <summary>
         /// Keeps a control clickable right up to its own edge.
         ///
-        /// <c>ScaleAnimation</c> animates the control's own RectTransform, and that
-        /// same rect is what the raycaster tests -- so pressing shrinks the click
-        /// target out from under the pointer. Press near an edge and the control
-        /// plays its whole press animation and then never fires, because uGUI only
-        /// turns a press into a click when the pointer is still over the same
-        /// control as the button comes back up. The band that is lost is the outer
-        /// few percent, which only matters where the artwork reaches that far: a
-        /// glyph sitting well inside a generous box never puts the player's pointer
-        /// there, and a 20px icon button drawn to its own edge always does.
+        /// <c>ScaleAnimation</c> shrinks the control's own RectTransform, which is
+        /// also what the raycaster tests, so a press near the edge moves the target
+        /// out from under the pointer and uGUI never turns it into a click. Only
+        /// the outer few percent is lost, so it shows up on a 20px icon drawn to
+        /// its own edge and never on a glyph sitting inside a generous box.
         ///
-        /// The fix is a transparent child sized so that, at the pressed scale, it
-        /// still covers the control's resting bounds. Anchors outside 0..1 make that
-        /// proportional, so it survives every later resize, and a hit on a child is
-        /// dispatched to the first handler above it -- the control itself -- so
-        /// nothing else has to know this is here.
+        /// The fix is a transparent child big enough to cover the resting bounds at
+        /// the pressed scale, anchored outside 0..1 so it stays proportional
+        /// through later resizes; the hit is dispatched up to the control itself.
         ///
-        /// Does nothing unless the control really does scale itself, which keeps it
-        /// safe to call on anything. It is not safe to call on controls that sit
-        /// edge to edge, though: the child reaches past its parent, and two of them
-        /// meeting would argue over the clicks along the seam.
+        /// A no-op on controls that do not scale, so it is safe to call on
+        /// anything -- except controls sitting edge to edge, where two oversized
+        /// children would argue over the clicks along the seam.
         /// </summary>
         public static void KeepClickable(GameObject control)
         {

@@ -87,15 +87,6 @@ namespace ClippyAssistant
             return null;
         }
 
-        public static double Number(object value, double fallback)
-        {
-            if (value is double)
-            {
-                return (double)value;
-            }
-            return fallback;
-        }
-
         public static int Int(object value, int fallback)
         {
             if (value is double)

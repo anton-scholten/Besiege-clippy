@@ -58,10 +58,10 @@ namespace ClippyAssistant
     ///     [keys:Blocks/Steering]  every alternative          -> Left / Right
     ///     FLAME THROWERS          a name, by being in capitals
     ///
-    /// Positions come out as plain indices into the text it returns, markup and all,
-    /// which is how the text generator indexes the layout the view has to line the
-    /// boxes up with. Splitting the work this way keeps every rule here testable
-    /// without Unity -- the view only has to turn spans into rectangles.
+    /// Positions come out as plain indices into the returned text, markup and all,
+    /// which is how the text generator indexes the layout the view measures against.
+    /// Splitting it this way keeps every rule here testable without Unity: the view
+    /// only turns spans into rectangles.
     /// </summary>
     public static class KeyMarkup
     {
@@ -154,12 +154,6 @@ namespace ClippyAssistant
 
             result.Text = text.ToString();
             return result;
-        }
-
-        /// <summary>The same substitution without the cap positions, for logs and tests.</summary>
-        public static string Plain(string raw, KeyLookup lookup)
-        {
-            return Build(raw, lookup).Text;
         }
 
         // -- parsing -----------------------------------------------------------------

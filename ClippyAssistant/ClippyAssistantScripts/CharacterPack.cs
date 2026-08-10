@@ -153,11 +153,6 @@ namespace ClippyAssistant
             }
         }
 
-        public bool HasSounds
-        {
-            get { return _sounds.Count > 0; }
-        }
-
         /// <summary>Adds the sounds an agent's frames refer to by key.</summary>
         public void AssignSounds(Dictionary<string, Modding.ModAudioClip> sounds)
         {
@@ -256,24 +251,23 @@ namespace ClippyAssistant
         }
 
         /// <summary>
-        /// An animation for a mood, falling back to Idle when a pack omits it. When
-        /// a mood has several candidates one is chosen at random, which is how the
-        /// classic agents cycle through their various idle behaviours.
-        /// </summary>
-        /// <summary>
         /// True if the pack has an animation of its own for this mood.
         ///
-        /// <see cref="Get"/> falls back to Idle, which is right when a mood is only
-        /// a flavour of standing there -- but not for the arrival and departure,
-        /// where an idle would play in place of the goodbye and hold the assistant
-        /// on screen for a beat with nothing happening. Ask first, and skip the
-        /// ceremony for a pack that has no animation for it.
+        /// <see cref="Get"/> falls back to Idle, which is right when a mood is just
+        /// a flavour of standing there but not for arriving and leaving, where an
+        /// idle would play in place of the goodbye. Ask first, and skip the
+        /// ceremony for a pack with nothing for it.
         /// </summary>
         public bool Has(int mood)
         {
             return mood >= 0 && mood < _clips.Length && _clips[mood].Count > 0;
         }
 
+        /// <summary>
+        /// An animation for a mood, falling back to Idle when a pack omits it. One
+        /// of several candidates is chosen at random, which is how the classic
+        /// agents cycle through their idle behaviours.
+        /// </summary>
         public AnimationClip Get(int mood)
         {
             AnimationClip clip = Pick(mood);
@@ -451,16 +445,15 @@ namespace ClippyAssistant
         /// Everything in the pack's sounds/ folder, keyed by file name without the
         /// extension -- which is the name an animation refers to a sound by.
         ///
-        /// Both formats get this. A clippy.js agent names its sounds in its frame
-        /// data; a grid pack names them on its <c>anim</c> lines. Neither has any
-        /// business caring how the file got there.
+        /// Both formats get this: an agent names its sounds in its frame data, a
+        /// grid pack on its <c>anim</c> lines, and neither cares how the file
+        /// arrived.
         ///
-        /// The files are real files rather than bytes in memory because Unity cannot
-        /// build an AudioClip from raw compressed bytes and UnityEngine.WWW is
-        /// blacklisted for mods. The mod loader's own resource system does the
-        /// decoding, and it works out the format from the extension -- .ogg and .wav
-        /// both play, which is why the agents can ship Vorbis and the packs built
-        /// from Besiege's own audio can ship the PCM they were stored as.
+        /// Real files rather than bytes in memory, because Unity cannot build an
+        /// AudioClip from raw compressed bytes and UnityEngine.WWW is blacklisted.
+        /// The mod loader decodes, working the format out from the extension --
+        /// .ogg and .wav both play, so agents can ship Vorbis and packs built from
+        /// Besiege's own audio can ship the PCM they were stored as.
         /// </summary>
         private static Dictionary<string, Modding.ModAudioClip> LoadSounds(string dir, string folder)
         {
@@ -708,19 +701,15 @@ namespace ClippyAssistant
         /// Spreads the colour of every visible pixel into the transparent ones beside
         /// it, so the sprite has no fringe.
         ///
-        /// The Office Assistant sheets keep their see-through pixels as magenta with
-        /// zero alpha. Zero alpha hides the pixel but not its colour: bilinear
-        /// filtering mixes the four texels around a sample, so along the edge of a
-        /// character the magenta is mixed in with it and comes out as a pink outline.
-        /// Alpha is not the sprite's outline, it is only its coverage.
+        /// The Office Assistant sheets keep their see-through pixels as magenta at
+        /// zero alpha, and zero alpha hides a pixel but not its colour: bilinear
+        /// filtering mixes the four texels around a sample, so the magenta blends
+        /// into the character's edge as a pink fringe.
         ///
-        /// The cure is to make the invisible pixels agree with their visible
-        /// neighbours -- then there is nothing wrong to blend towards. Their alpha
-        /// stays zero, so nothing new is drawn; only the colour that was already
-        /// being blended in changes.
-        ///
-        /// One pixel is enough for bilinear, which never reaches further than the
-        /// texels either side of a sample.
+        /// The cure is to leave the invisible pixels agreeing with their visible
+        /// neighbours, so there is nothing wrong to blend towards. Alpha stays
+        /// zero, so nothing new is drawn. One pixel deep is enough: bilinear never
+        /// reaches past the texels either side of a sample.
         /// </summary>
         private static void BleedEdges(Texture2D tex)
         {

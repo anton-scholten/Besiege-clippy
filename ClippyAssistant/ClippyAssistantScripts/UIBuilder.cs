@@ -132,26 +132,6 @@ namespace ClippyAssistant
             return image;
         }
 
-        public static Image CreateImage(string name, Transform parent, Sprite sprite)
-        {
-            RectTransform rect = CreateRect(name, parent);
-            Image image = rect.gameObject.AddComponent<Image>();
-            image.sprite = sprite;
-            image.type = sprite != null && sprite.border.sqrMagnitude > 0f
-                ? Image.Type.Sliced
-                : Image.Type.Simple;
-            image.raycastTarget = true;
-
-            // A uGUI Image with no sprite draws an opaque white quad. Start
-            // transparent so a missing texture shows as nothing rather than as a
-            // mystery white rectangle; callers that tint it set a colour anyway.
-            if (sprite == null)
-            {
-                image.color = new Color(1f, 1f, 1f, 0f);
-            }
-            return image;
-        }
-
         public static Text CreateText(string name, Transform parent, int fontSize, Color colour,
                                       TextAnchor alignment)
         {
@@ -176,44 +156,6 @@ namespace ClippyAssistant
             text.supportRichText = true;
             text.raycastTarget = false;
             return text;
-        }
-
-        /// <summary>A text button skinned with the character pack's button textures.</summary>
-        public static Button CreateButton(string name, Transform parent, string label,
-                                          Sprite normal, Sprite hover, int fontSize,
-                                          Color textColour, Action onClick)
-        {
-            Image background = CreateImage(name, parent, normal);
-            Button button = background.gameObject.AddComponent<Button>();
-            button.targetGraphic = background;
-
-            if (hover != null)
-            {
-                button.transition = Selectable.Transition.SpriteSwap;
-                SpriteState state = new SpriteState();
-                state.highlightedSprite = hover;
-                state.pressedSprite = hover;
-                button.spriteState = state;
-            }
-            else
-            {
-                button.transition = Selectable.Transition.ColorTint;
-            }
-
-            Text text = CreateText(name + "Label", background.transform, fontSize, textColour,
-                                   TextAnchor.MiddleCenter);
-            Stretch(text.rectTransform, 6f, 2f);
-            text.text = BesiegeSkin.Caption(label);
-
-            if (onClick != null)
-            {
-                Action captured = onClick;
-                button.onClick.AddListener(delegate { captured(); });
-            }
-
-            // Besiege's own hover/press scaling and click sound.
-            BesiegeSkin.ApplyButtonFeel(background.gameObject, background.rectTransform);
-            return button;
         }
 
         /// <summary>Makes a child fill its parent, inset by the given padding.</summary>
@@ -325,16 +267,13 @@ namespace ClippyAssistant
         /// The speech bubble's body: a filled rectangle with three rounded corners
         /// and one square one, for the corner the tail comes out of.
         ///
-        /// Square there on purpose. A tail leaving a rounded corner has to start
-        /// inside the curve or it hangs off the bubble with daylight behind its
-        /// base; squaring the one corner it uses gives it a right angle to sit in,
-        /// and the tail covers that corner anyway, so the bubble still reads as
-        /// rounded all round.
+        /// Square on purpose: a tail leaving a rounded corner either starts inside
+        /// the curve or hangs off with daylight behind its base. The tail covers
+        /// that corner anyway, so the bubble still reads as rounded all round.
         ///
-        /// Nine-sliced, so one 48-pixel texture draws a bubble of any size without
-        /// the corners stretching. Four of them, one per corner, built as they are
-        /// first asked for and kept -- the bubble changes corner whenever the
-        /// assistant is dragged across the middle of the screen.
+        /// Nine-sliced, so one 48-pixel texture draws any size without stretching
+        /// the corners. Four of them, built on demand and kept, because the bubble
+        /// changes corner whenever the assistant is dragged across the screen.
         /// </summary>
         /// <param name="squareRight">The square corner is on the right-hand edge.</param>
         /// <param name="squareTop">The square corner is on the top edge.</param>
@@ -404,16 +343,13 @@ namespace ClippyAssistant
         /// The speech bubble's tail: a dart with a right-angled notch bitten out of
         /// its base, so it fits against the bubble's square corner exactly.
         ///
-        /// The notch is the point. A plain triangle has to be pushed back into the
-        /// bubble far enough for its base to reach both edges, and the part that
-        /// ends up inside is drawn over the bubble -- two half-transparent layers
-        /// of the same colour, which composite darker than either and print the
-        /// tail's base on the bubble as a shadow. Cutting the corner out of the
-        /// tail instead means the two shapes meet along the bubble's own edges and
-        /// never overlap, so the whole bubble is one even wash of colour.
+        /// The notch is the point. A plain triangle has to sit back inside the
+        /// bubble for its base to reach both edges, and two half-transparent
+        /// layers of the same colour composite darker than either -- printing the
+        /// buried base on the bubble as a shadow. Cutting the corner out instead
+        /// makes the two shapes meet along the bubble's edges and never overlap.
         ///
-        /// Drawn pointing up, with the notch on the axis; the caller turns it to
-        /// whichever corner it is leaving from.
+        /// Drawn pointing up; the caller turns it to whichever corner it leaves.
         /// </summary>
         /// <param name="notch">
         /// Where the notch sits between the base (0) and the point (1) -- which is
