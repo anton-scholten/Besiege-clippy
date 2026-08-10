@@ -433,6 +433,21 @@ same way, so this is worth doing across the board rather than case by case.
 Note that `mcs` stops after an `error 234`, so one of these can mask every other
 error in the assembly.
 
+The reverse case bites too: a type of *ours* whose name Besiege also uses is
+fine everywhere inside `namespace ClippyAssistant`, where the nearer declaration
+wins, and ambiguous from anywhere outside it. `ClippyAssistant.Island` is one —
+Besiege has an `Island` of its own — so the headless tests, which live in the
+global namespace with `using ClippyAssistant;`, have to write
+`ClippyAssistant.Island.Valfross` in full. The give-away is an error that makes
+no sense for a static class of `int` constants:
+
+```
+error CS0266: Cannot implicitly convert type `Island' to `int'
+```
+
+which is the compiler telling you it found somebody else's `Island`. The mod
+itself never sees this, so it only shows up when the tests are built.
+
 ## ScriptAssemblies cannot contain `enum` declarations
 
 This is the big one. Besiege's in-game C# compiler **segfaults on any enum

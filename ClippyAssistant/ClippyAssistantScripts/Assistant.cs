@@ -635,7 +635,38 @@ namespace ClippyAssistant
                 ShowCustomText();
                 return;
             }
-            ShowFromPool(GameContext.PoolFor(GameContext.Current));
+            ShowFromPool(PoolForNextTip());
+        }
+
+        /// <summary>
+        /// How often a tip is about where the player is rather than what they are
+        /// doing.
+        ///
+        /// A minority on purpose. Remarks on the weather are what makes the
+        /// assistant feel like it is somewhere rather than floating over a menu,
+        /// and they stop being that the moment they crowd out the tips that are
+        /// actually useful. Rolled per tip, so it stays unpredictable.
+        /// </summary>
+        private const float IslandTipChance = 0.25f;
+
+        /// <summary>
+        /// Which pool the next tip comes from: usually the one for what the player
+        /// is doing, occasionally the one for the island they are on.
+        ///
+        /// Falls straight through when there is no island pool -- the title screen,
+        /// a sandbox, a custom level -- or when the player has deleted it from
+        /// Tips/islands.txt, which is a supported way of turning this off.
+        /// </summary>
+        private string PoolForNextTip()
+        {
+            string here = GameContext.PoolFor(GameContext.Current);
+            string island = GameContext.PoolForIsland(GameContext.CurrentIsland);
+            if (island != null && _tips.HasPool(island) &&
+                UnityEngine.Random.value < IslandTipChance)
+            {
+                return island;
+            }
+            return here;
         }
 
         /// <summary>

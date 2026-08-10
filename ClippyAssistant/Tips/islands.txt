@@ -1,0 +1,92 @@
+# Remarks about wherever you happen to be.
+#
+# One pool per island. The assistant reaches for the pool matching the level it
+# is standing in, now and then, in between the tips it would have given anyway
+# -- so these are flavour, not advice, and they should read like someone looking
+# out of the window rather than someone teaching you to play.
+#
+# The pool names are fixed: they are what GameContext.PoolForIsland returns.
+# Which levels belong to which island comes from the game's own level select
+# scenes; see that method. Delete a pool and the assistant simply stops
+# remarking on that island.
+#
+# Format is the same as every other tip file -- see README.md.
+
+[ipsilon]
+@mood = talk
+
+Lovely weather on IPSILON. Clear skies, gentle hills, and something of yours about to go through a barn.
+Green fields, blue sky, a light breeze. Perfect flying weather, if you have built a flying thing.
+think | IPSILON is the gentle one. Rolling countryside, a few forts, and sheep who have done nothing to deserve any of this.
+The windmills here turn whether or not you are looking at them. Yours will not.
+idea | Good ground for wheels on IPSILON. Flat, firm and dry -- if a machine will not drive here, it will not drive anywhere.
+sad | Those are somebody's sheep, you know.
+Nothing but grass between you and the objective. No excuses today.
+think | IPSILON is where everyone learns. Every terrible idea you will ever have started on a hill like this one.
+alert | Watch the barns. They look sturdy and they are not, which cuts both ways.
+Not a cloud in the sky. Whatever goes wrong in the next minute will be entirely your own work.
+
+[tolbrynd]
+@mood = talk
+
+Wet and windy on TOLBRYND, as usual. Hold on to anything light.
+alert | Wind on TOLBRYND. A tall machine here is a sail, whether you meant it to be or not.
+think | Those landmasses are floating. Nobody has explained it and nobody here seems troubled by it.
+Mind the edges. TOLBRYND has a great deal of down, and very little to stop you reaching it.
+idea | Ballast helps in this wind. Low and heavy beats tall and clever on TOLBRYND.
+Old relics all over this island, and every one of them looks structural. It is not.
+alert | Rain, wind, and a long drop. Test your brakes before you need them.
+think | Half of TOLBRYND is in the air already. Your machine only has to join in.
+The scouts of TOLBRYND are quick. Whatever you are building, build it quicker.
+sad | Grey skies again. It is always grey here.
+
+[valfross]
+@mood = talk
+
+Freezing cold on VALFROSS. Mind the ice -- wheels do not grip it and neither will you.
+alert | Ice underfoot. Every wheel on this island is a suggestion rather than a promise.
+think | VALFROSS never gets past twilight. You get used to it, apparently.
+Cold enough out there to snap a brace. Build it heavier than you think you need to.
+idea | On ice, weight over the driven wheels. Grip is the only thing you are short of here.
+Snow hides what the ground is doing. Send something cheap in first.
+think | Ancient holy sites, legendary strongholds, and a machine held together with braces. Good luck.
+alert | Do not trust a flat white surface on VALFROSS. Some of it is ground and some of it is not.
+sad | It is very cold. I would not normally mention it twice, but it really is.
+The hornblowers hear you coming long before they see you. Sound carries in this air.
+
+[krolmar]
+@mood = talk
+
+Blazing hot on KROLMAR. The sun here does half the enemy's work for them.
+think | Desert, as far as anyone has bothered to walk. KROLMAR keeps its secrets by being tiresome to cross.
+alert | Sand is not ground. Wide wheels, or you will dig yourself a grave and sit in it.
+Heat, dust and old magic. Two of those will get into your bearings.
+idea | Long sightlines here. If you have a cannon, this is the island to use it on.
+The works here are grand and extremely old, and they were not built by anyone with wheels.
+alert | Loose sand on the slopes. Going up is a negotiation; coming down is not.
+think | Everything on KROLMAR is either buried or enormous. Sometimes both.
+No shade, no water, no cover. Bring your own.
+Whatever is out past the dunes, it was here a very long time before you.
+
+[splinteredsea]
+@mood = talk
+
+Out on the water. Everything you build now has to float, or at least fail slowly.
+alert | Waves. A machine that is perfectly balanced on land is nothing of the sort out here.
+think | Wood floats, stone does not, and most of your machine is a negotiation between the two.
+Salt air and a following sea. Lovely, until something tips.
+idea | Wide hulls are stable, narrow hulls are fast, and you cannot have both. Pick one before you build.
+alert | If it goes in the water, it is staying in the water.
+The sea does not care how clever the design was.
+think | Out here the ground moves. That is the whole difficulty, and it never stops being it.
+
+[space]
+@mood = talk
+
+No air, no wind, no weather. For once nothing out here is trying to blow you over.
+think | Nothing slows you down in space. That sounds helpful right up until you want to stop.
+alert | No air means no drag and no lift. Whatever you push against, it has to be your own machine.
+Very quiet out here. Enjoy it -- something is about to explode.
+idea | In space, every push has to be paid back. Aim the first one properly.
+think | Low gravity flatters a bad design. It will not flatter it forever.
+The stars are lovely. Please keep an eye on the objective.

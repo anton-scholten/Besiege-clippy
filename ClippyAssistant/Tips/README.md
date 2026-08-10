@@ -72,6 +72,30 @@ resolved at all prints its own name — both are visible rather than silent.
 place you can be, drawn from on a timer. Each pool is a shuffle bag, so you see
 all of it before anything repeats.
 
+## Island pools
+
+`islands.txt` holds one `[section]` per island, and about one idle tip in four
+comes from the island you are standing on instead of the pool for what you are
+doing — the weather on Ipsilon, the cold on Valfross. Delete a section and that
+island simply stops being remarked on.
+
+| Section | Levels |
+| --- | --- |
+| `ipsilon` | 1–15 |
+| `tolbrynd` | 16–34 |
+| `valfross` | 35–44 |
+| `krolmar` | 45–55 |
+| `splinteredsea` | 56–70 |
+| `space` | 71–82 |
+
+Each island's level select counts as being on it too. Sandboxes, multiplayer,
+the title screen and custom levels are nowhere in particular, and get no island
+tips at all.
+
+The level ranges are not guesswork: each island's level select scene holds a
+button per level named `ZONE 12`, and the four of them were read out of the game
+to build the table. `GameContext.IslandFor` is where it lives.
+
 ## Event pools
 
 `events.txt` is split into `[sections]` named after the event that triggers them.

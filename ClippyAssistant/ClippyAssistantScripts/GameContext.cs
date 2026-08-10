@@ -21,6 +21,21 @@ namespace ClippyAssistant
     }
 
     /// <summary>
+    /// Which of Besiege's islands the player is on, so the assistant can remark on
+    /// the weather. int constants for the same reason as <see cref="Context"/>.
+    /// </summary>
+    public static class Island
+    {
+        public const int Nowhere = 0;
+        public const int Ipsilon = 1;
+        public const int Tolbrynd = 2;
+        public const int Valfross = 3;
+        public const int Krolmar = 4;
+        public const int SplinteredSea = 5;
+        public const int Space = 6;
+    }
+
+    /// <summary>
     /// Works out the current context from the active scene plus the simulation state.
     ///
     /// Scene names come from Besiege's build settings, e.g. "TITLE SCREEN",
@@ -39,6 +54,9 @@ namespace ClippyAssistant
         public static int Current { get; private set; }
 
         public static string SceneName { get; private set; }
+
+        /// <summary>Which island the current scene belongs to, if any.</summary>
+        public static int CurrentIsland { get; private set; }
 
         /// <summary>
         /// Recomputes the context. Returns true only when the player has actually
@@ -67,6 +85,7 @@ namespace ClippyAssistant
             int context = Classify(scene);
             bool sceneChanged = scene != SceneName;
             Current = context;
+            CurrentIsland = IslandFor(scene);
             SceneName = scene;
             return sceneChanged;
         }
@@ -84,6 +103,104 @@ namespace ClippyAssistant
                 return Context.LevelSelect;
             }
             return Simulating ? Context.Simulation : Context.Builder;
+        }
+
+        /// <summary>
+        /// Which island a scene is on.
+        ///
+        /// Campaign scenes are named after their level number and nothing else --
+        /// "1" through "70" -- so the island is a matter of which range the number
+        /// falls in. The ranges are the game's own: each island's level select
+        /// scene holds a button per level of that island, named "ZONE 12", and
+        /// reading the four of them out of the game gives 1-15, 16-34, 35-43 and
+        /// 45-53 plus 55. The two gaps and the boundaries between them are filled
+        /// in here, since a level cannot belong to no island and getting a
+        /// boundary level wrong costs one line of weather talk.
+        ///
+        /// Space levels are the exception to the naming: they carry a title as
+        /// well ("71 TakeOff"), so only the number in front is read.
+        ///
+        /// The level selects are islands too, and say so in their own names.
+        /// Anything else -- sandboxes, multiplayer, the title screen, a custom
+        /// level -- is nowhere in particular, which is not a failure: it just
+        /// means the assistant has no local weather to talk about.
+        /// </summary>
+        public static int IslandFor(string scene)
+        {
+            string name = (scene == null ? "" : scene).ToUpperInvariant().Trim();
+
+            if (name.StartsWith("LEVELSELECT"))
+            {
+                string which = name.Substring("LEVELSELECT".Length);
+                switch (which)
+                {
+                    case "2": return Island.Tolbrynd;
+                    case "3": return Island.Valfross;
+                    case "4": return Island.Krolmar;
+                    case "WATER": return Island.SplinteredSea;
+                    case "SPACE": return Island.Space;
+                }
+                return Island.Ipsilon;
+            }
+
+            int level = LeadingNumber(name);
+            if (level <= 0)
+            {
+                return Island.Nowhere;
+            }
+            if (level <= 15) { return Island.Ipsilon; }
+            if (level <= 34) { return Island.Tolbrynd; }
+            if (level <= 44) { return Island.Valfross; }
+            if (level <= 55) { return Island.Krolmar; }
+            if (level <= 70) { return Island.SplinteredSea; }
+            return Island.Space;
+        }
+
+        /// <summary>
+        /// The number a scene name starts with, or 0 if it does not start with one.
+        ///
+        /// Anything may follow the digits, because the space levels are named "71
+        /// TakeOff" and the rest are bare numbers. What must not follow them is
+        /// another digit run after a break, which is why this reads the front of
+        /// the string rather than searching it: a custom level called "3 SPIRES"
+        /// is not level 3, but it is also not something the mod is asked about --
+        /// custom levels do not load into a numbered scene.
+        /// </summary>
+        private static int LeadingNumber(string name)
+        {
+            int digits = 0;
+            while (digits < name.Length && name[digits] >= '0' && name[digits] <= '9')
+            {
+                digits++;
+            }
+            if (digits == 0 || digits > 4)
+            {
+                return 0;
+            }
+            int value;
+            if (!int.TryParse(name.Substring(0, digits), out value))
+            {
+                return 0;
+            }
+            return value;
+        }
+
+        /// <summary>
+        /// Tip pool name for an island, matching the sections in Tips/islands.txt.
+        /// Null where the player is not on one.
+        /// </summary>
+        public static string PoolForIsland(int island)
+        {
+            switch (island)
+            {
+                case Island.Ipsilon: return "ipsilon";
+                case Island.Tolbrynd: return "tolbrynd";
+                case Island.Valfross: return "valfross";
+                case Island.Krolmar: return "krolmar";
+                case Island.SplinteredSea: return "splinteredsea";
+                case Island.Space: return "space";
+            }
+            return null;
         }
 
         /// <summary>Tip pool name for a context, matching the Tips/*.txt file names.</summary>

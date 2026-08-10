@@ -200,12 +200,18 @@ setting by hand to be asked sooner.
 
 ## What it says, and when
 
-Tips come from plain text files in `ClippyAssistant/Tips/`. There are two kinds:
+Tips come from plain text files in `ClippyAssistant/Tips/`. There are three kinds:
 
 **Idle tips**, drawn from a pool chosen by where you are — `mainmenu.txt`,
 `levelselect.txt`, `builder.txt`, `simulation.txt` — on a timer you control. The
 `mainmenu` pool is used whenever you're back on the title screen after the mod has
 loaded, i.e. from your second visit onwards in a session.
+
+**Island tips**, in `islands.txt`, about wherever you happen to be: the weather on
+Ipsilon, the wind on Tolbrynd, the cold on Valfross, the heat on Krolmar. About one
+idle tip in four is one of these, so the assistant sounds like it is somewhere
+rather than floating over a menu. Which levels belong to which island was read out
+of the game's own level select scenes, so it is right for all 82 of them.
 
 **Event tips**, in `events.txt`, triggered by things the mod loader tells us
 about: the simulation starting or stopping, the machine being destroyed, a machine
