@@ -354,8 +354,26 @@ under Steam's 1 MB preview limit.
 
 The GIF cannot go in `Mod.xml`. `<WorkshopThumbnail>` resolves to a `<Texture>`
 resource, and Unity decodes PNG and JPG only, so a GIF loads as nothing. Steam
-itself accepts an animated preview, so upload the GIF on the Workshop page and
-leave `thumb.png` as the manifest's still.
+itself accepts an animated preview (any format the web can render, under 1 MB),
+so the GIF goes on the Workshop page and `thumb.png` stays the manifest's still.
+
+**Set the GIF last, with this:**
+
+```sh
+python3 tools/set_workshop_preview.py <published-file-id>
+```
+
+The id is the `?id=` number in the item's Workshop URL. Steam has to be running
+and logged in as an account that can edit the item.
+
+It is needed every time, because `SteamWorkshopManager.UploadItem` calls
+`SteamUGC.SetItemPreview` with `thumb.png` on every publish *and* every update,
+unconditionally — so uploading the mod from in-game always replaces an animated
+preview with the still. Publish from Besiege first, run this second.
+
+Same job as [SteamChangePreview](https://github.com/TechnologicNick/SteamChangePreview),
+which is a Windows executable; this is ctypes against the `libsteam_api` Besiege
+already ships, so there is no SDK to install and it runs anywhere the game does.
 
 `--agent` and `--animation` take any fetched agent, and `--list` prints what one
 has.
