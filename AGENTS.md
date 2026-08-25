@@ -7,6 +7,12 @@ Deeper API notes live in [docs/MODDING-NOTES.md](docs/MODDING-NOTES.md), which i
 the record of how Besiege's mod loader actually behaves. Add to it when you learn
 something the hard way.
 
+The general lessons — the ones that are about Besiege rather than about this mod —
+are also kept in a shared repository, `Besiege-Modding-AI-notes`, alongside the
+findings from the author's other mods. Read that first when starting a new mod:
+the loader and blacklist, UI Factory, building an overlay, and publishing are all
+covered there, and this file only covers what is specific to Clippy.
+
 ## Layout
 
 ```
@@ -84,12 +90,14 @@ Get the argument order wrong and it silently produces nothing.
 `ScriptAssembly` mods, driven from the command line.
 
 **It is a precompiled `<Assembly>`, not a `ScriptAssembly`.** A ScriptAssembly is
-compiled by the game at load time and cannot reference another mod, so every
-`Besiege.UI` reference fails to resolve. A pre-built assembly binds those lazily,
-by which point UI Factory is loaded. Every UI Factory dependent on the Workshop
-ships a `.dll` for the same reason. Note also that a ScriptAssembly is compiled
-*once, ever*, and the cached build reused forever after — if you ever go back to
-that route, editing the sources does nothing until
+compiled during the loader's *load* phase, against
+`AppDomain.CurrentDomain.GetAssemblies()`, while mod assemblies are only
+`LoadFrom`-ed later, in the *activate* phase — so no other mod's types exist yet
+and every `Besiege.UI` reference fails to resolve. A pre-built assembly binds
+those lazily, by which point UI Factory is loaded. Every UI Factory dependent on
+the Workshop ships a `.dll` for the same reason. Note also that the compile is
+cached on `File.Exists` alone, with no timestamp check — so a ScriptAssembly is
+compiled *once, ever*, and editing the sources does nothing until
 `Besiege_Data/Mods/.CompiledAssemblies` is cleared.
 
 **The interface is Besiege's, not an imitation.** Every widget is instantiated
@@ -158,10 +166,12 @@ python3 tools/set_workshop_preview.py <published-file-id>
 ```
 
 **Run this after every upload.** `SteamWorkshopManager.UploadItem` calls
-`SteamUGC.SetItemPreview` with `thumb.png` on every publish *and* every update,
-unconditionally, so publishing from in-game always replaces an animated preview
-with the still. Publish from Besiege first, run this second. Steam must be running
-and logged in as an account that can edit the item.
+`SteamUGC.SetItemPreview` whenever the upload carries a thumbnail, and
+`ModListUI.GetThumbnailPath` supplies one as `WorkshopThumbnail ?? Icon ?? null` —
+so any mod with either declared replaces its animated preview with the still on
+every publish *and* every update. Dropping `<WorkshopThumbnail>` does not help;
+it falls back to `<Icon>`. Publish from Besiege first, run this second. Steam must
+be running and logged in as an account that can edit the item.
 
 It does the same job as
 [SteamChangePreview](https://github.com/TechnologicNick/SteamChangePreview), a
