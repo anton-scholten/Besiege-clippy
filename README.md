@@ -1,11 +1,13 @@
 # Besiege Clippy
 
-Your favorite assistant, now in [Besiege](https://store.steampowered.com/app/346010/Besiege/)!
+<img src="Clippy/Resources/thumb.png" alt="thumbnail" width="200" align="right">
 
-![Clippy offering help in Besiege](Promo_4.jpg)
+Your favorite assistant, now in [Besiege](https://store.steampowered.com/app/346010/Besiege/)!
 
 **Requires [UI Factory](https://steamcommunity.com/sharedfiles/filedetails/?id=2913469777)**
 (another Besiege mod which enables the nice UI, see workshop item `2913469777`) or the mod won't load.
+
+<br clear="right">
 
 ## Install
 
@@ -27,6 +29,8 @@ Set `BESIEGE_DIR` if your install isn't found automatically. Start Besiege, enab
 | Tips | `Ctrl+L` |
 | Next/dismiss tip | click assistant |
 | Move assistant | mouse drag |
+
+![Clippy offering help in Besiege](Promo_4.jpg)
 
 ## Dialogues
 
@@ -87,8 +91,15 @@ assistant.
 Runtime behaviour hasn't been fully confirmed yet — if something misbehaves, the
 details land in `Player.log` and in the in-game console with `show_logs true`.
 
-The Office Assistant artwork and sounds are Microsoft's and are downloaded to your
-machine rather than shipped with the mod. The Sheep and Peasant are built from
-Besiege's own files, on your own install, for the same reason.
-
 AI agent? see [AGENTS.md](AGENTS.md) for layout, build, and any relevant info. [docs/MODDING-NOTES.md](docs/MODDING-NOTES.md) has some info on Besiege's modding API.
+
+## Credits
+
+The Office Assistant artwork and sounds are Microsoft's, in
+[clippy.js](https://github.com/clippyjs/clippy.js) format. They are downloaded to
+your machine rather than shipped with the mod. The Sheep and Peasant are built
+from Besiege's own files, on your own install, for the same reason.
+
+## Licence
+
+GPL-3.0. Besiege is Spiderling Studios'; nothing of theirs is redistributed here.
