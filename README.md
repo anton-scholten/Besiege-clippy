@@ -1,8 +1,8 @@
 # Besiege Clippy
 
-<img src="Clippy/Resources/thumb.png" alt="thumbnail" width="200" align="right">
+<img src="Clippy/Resources/thumb.png" alt="Besiege Clippy mod logo" width="200" align="right">
 
-Your favorite assistant, now in [Besiege](https://store.steampowered.com/app/346010/Besiege/)!
+Your favorite assistant, as a mod for [Besiege](https://store.steampowered.com/app/346010/Besiege/)!
 
 **Requires [UI Factory](https://steamcommunity.com/sharedfiles/filedetails/?id=2913469777)**
 (another Besiege mod which enables the nice UI, see workshop item `2913469777`) or the mod won't load.
