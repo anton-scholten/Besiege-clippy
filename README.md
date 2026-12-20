@@ -7,6 +7,8 @@ Your favorite assistant, as a mod for [Besiege](https://store.steampowered.com/a
 **Requires [UI Factory](https://steamcommunity.com/sharedfiles/filedetails/?id=2913469777)**
 (another Besiege mod which enables the nice UI, see workshop item `2913469777`) or the mod won't load.
 
+**[Subscribe on the Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3781139308)**
+
 <br clear="right">
 
 ## Install
